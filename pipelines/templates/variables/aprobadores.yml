@@ -1,6 +1,10 @@
-# Aprobadores de la pipeline Release (enmienda 2026-11-27 de la spec). Cambiarlos es un commit en este fichero.
+# Aprobadores de la pipeline Release, en el orden en que se piden (enmienda 2026-11-27 de la spec;
+# tercera aprobacion 2026-11-30). Cambiarlos es un commit en este fichero.
+# Un grupo se escribe '[<proyecto u organizacion>]\<grupo>' entre comillas simples; aprueba cualquier miembro.
 variables:
   - name: aprobador1
     value: ignacio.varas@sareb.es
   - name: aprobador2
-    value: ignacio.varas@sareb.es
+    value: '[sareb]\OperacionesIT'
+  - name: aprobador3
+    value: '[Techedge Deploy]\Techedge Deploy Team'

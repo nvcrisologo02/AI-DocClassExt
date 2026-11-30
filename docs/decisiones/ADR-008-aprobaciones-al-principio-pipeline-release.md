@@ -46,3 +46,5 @@ Sustituye parcialmente al ADR-007 (solo el punto de la aprobación por run y el 
 
 - B: exige escrituras de configuración en Azure DevOps y cambia también los runs sueltos del 799 y del 832, que pedirían dos aprobaciones en cada stage de despliegue.
 - C: tres aprobaciones antes de empezar, para el mismo control.
+
+> Nota posterior (2026-11-30, AB#101583): las aprobaciones pasan de dos a tres con el mismo mecanismo (opción A): un tercer job `Aprobacion3`, que depende de `Aprobacion2`, y `aprobador3` en `aprobadores.yml`. Aprobadores en orden: el responsable del producto, el grupo `[sareb]\OperacionesIT` y el grupo `[Techedge Deploy]\Techedge Deploy Team`. `Guard` exige los tres no vacíos. `allowApproversToApproveTheirOwnRuns` sigue en `true` porque quien lanza es también el primer aprobador. El resto de esta decisión sigue vigente.

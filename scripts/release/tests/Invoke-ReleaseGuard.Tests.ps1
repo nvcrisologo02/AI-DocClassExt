@@ -35,10 +35,12 @@ BeforeAll {
     $script:aprobOk = Join-Path $TestDrive 'aprobadores-ok.yml'
     $script:aprobVacio = Join-Path $TestDrive 'aprobadores-vacio.yml'
     $script:aprobSin = Join-Path $TestDrive 'aprobadores-sin.yml'
-    $yml = "variables:`n  - name: aprobador1`n    value: a@sareb.es`n  - name: aprobador2`n    value: {0}`n"
-    [System.IO.File]::WriteAllText($script:aprobOk, ($yml -f 'b@sareb.es'))
+    $script:aprobGrupo = Join-Path $TestDrive 'aprobadores-grupo.yml'
+    $yml = "variables:`n  - name: aprobador1`n    value: a@sareb.es`n  - name: aprobador2`n    value: '[sareb]\Grupo'`n  - name: aprobador3`n    value: {0}`n"
+    [System.IO.File]::WriteAllText($script:aprobOk, ($yml -f 'c@sareb.es'))
     [System.IO.File]::WriteAllText($script:aprobVacio, ($yml -f "''"))
-    [System.IO.File]::WriteAllText($script:aprobSin, "variables:`n  - name: aprobador1`n    value: a@sareb.es`n")
+    [System.IO.File]::WriteAllText($script:aprobGrupo, ($yml -f "'[Otro Proyecto]\Equipo Con Espacios'"))
+    [System.IO.File]::WriteAllText($script:aprobSin, "variables:`n  - name: aprobador1`n    value: a@sareb.es`n  - name: aprobador2`n    value: b@sareb.es`n")
 
     function Invoke-Guard([string]$Env, [string]$Branch, [string]$Aprob = $script:aprobOk, [string]$Simular = '') {
         $script:out = & $script:guard -Environment $Env -SourceBranch $Branch -RepoRoot $script:fixtures `
@@ -70,11 +72,16 @@ Describe 'Invoke-ReleaseGuard' {
     It 'rechaza aprobadores vacios' {
         Invoke-Guard 'pre' 'refs/heads/develop' $script:aprobVacio
         $script:code | Should -Be 2
-        $script:out | Should -Match 'aprobador2'
+        $script:out | Should -Match 'aprobador3'
     }
     It 'rechaza aprobadores ausentes' {
         Invoke-Guard 'pre' 'refs/heads/develop' $script:aprobSin
         $script:code | Should -Be 2
+        $script:out | Should -Match 'aprobador3'
+    }
+    It 'acepta grupos entre comillas con espacios' {
+        Invoke-Guard 'pre' 'refs/heads/develop' $script:aprobGrupo
+        $script:code | Should -Be 0
     }
     It 'marca yaAplicada cuando el registro dice Cerrada' {
         Mock Get-ReleaseEstado { [pscustomobject]@{ Estado = 'Cerrada'; PasosAplicados = @() } }

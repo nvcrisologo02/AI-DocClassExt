@@ -9,7 +9,7 @@ name: Release-$(Date:yyyyMMdd)$(Rev:.r)
 #   FotoFallida: solo si falla Foto; rehabilita la ingesta.
 #
 # Reglas de composicion:
-#   - Ninguna stage usa environments de Azure DevOps ni jobs de tipo deployment (ADR-008). Las dos aprobaciones son los jobs
+#   - Ninguna stage usa environments de Azure DevOps ni jobs de tipo deployment (ADR-008). Las tres aprobaciones son los jobs
 #     ManualValidation@1 de la stage Aprobacion (agentless).
 #   - Los bloques de trabajo son los step templates de pipelines/templates/steps/ (los mismos que
 #     componen el 799, 807 y 832); la logica propia de la release esta en scripts/release/.
@@ -25,7 +25,7 @@ name: Release-$(Date:yyyyMMdd)$(Rev:.r)
 #     resultado del ultimo job de la stage (stageDependencies.<Stage>.<Job>.result) en variables de job.
 #   - Evidencias: cada stage deja ficheros en $(Build.ArtifactStagingDirectory)/evidencias y los publica
 #     como evidencias-<stage>. Fin y VueltaAtras los reunen en release-<env>-<build> junto a resumen.md.
-#   - Nada se despliega ni se escribe en un entorno hasta que las dos aprobaciones se conceden.
+#   - Nada se despliega ni se escribe en un entorno hasta que las tres aprobaciones se conceden.
 
 trigger: none
 pr: none
@@ -63,7 +63,7 @@ variables:
   - template: infra/ai/pipeline-variables.yml
     parameters:
       targetEnvironment: ${{ parameters.targetEnvironment }}
-  # aprobador1 y aprobador2 de la stage Aprobacion.
+  # aprobador1, aprobador2 y aprobador3 de la stage Aprobacion.
   - template: pipelines/templates/variables/aprobadores.yml
 
   # Constantes del 799 (azure-pipelines.yml), sin cambiar valores.
@@ -255,7 +255,8 @@ stages:
         assetResolverProject: '$(assetResolverProject)'
 
 # ------------------------------------------------------------------------------------------------
-# 3. Aprobacion: dos validaciones manuales al principio (enmienda 2026-11-27). Jobs agentless.
+# 3. Aprobacion: tres validaciones manuales al principio (enmienda 2026-11-27; tercera el 2026-11-30).
+#    Jobs agentless encadenados: cada una se pide solo tras conceder la anterior.
 #    Rechazo o tiempo agotado: el run acaba en rojo sin haber tocado nada.
 # ------------------------------------------------------------------------------------------------
 - stage: Aprobacion
@@ -271,7 +272,7 @@ stages:
       releaseTag: $[ stageDependencies.Guard.GuardJob.outputs['guard.version'] ]
     steps:
     - task: ManualValidation@1
-      displayName: Aprobacion 1 de 2
+      displayName: Aprobacion 1 de 3
       timeoutInMinutes: 10080
       inputs:
         notifyUsers: '$(aprobador1)'
@@ -279,7 +280,7 @@ stages:
         allowApproversToApproveTheirOwnRuns: true
         onTimeout: reject
         instructions: |
-          Release de DocumentIA a ${{ parameters.targetEnvironment }} (aprobacion 1 de 2).
+          Release de DocumentIA a ${{ parameters.targetEnvironment }} (aprobacion 1 de 3).
           Version: $(releaseTag)
           Commit: $(Build.SourceVersion)
           Rama: $(Build.SourceBranch)
@@ -293,16 +294,38 @@ stages:
       releaseTag: $[ stageDependencies.Guard.GuardJob.outputs['guard.version'] ]
     steps:
     - task: ManualValidation@1
-      displayName: Aprobacion 2 de 2
+      displayName: Aprobacion 2 de 3
       timeoutInMinutes: 10080
       inputs:
         notifyUsers: '$(aprobador2)'
         approvers: '$(aprobador2)'
         allowApproversToApproveTheirOwnRuns: true
         onTimeout: reject
+        instructions: |
+          Release de DocumentIA a ${{ parameters.targetEnvironment }} (aprobacion 2 de 3).
+          Version: $(releaseTag)
+          Commit: $(Build.SourceVersion)
+          Rama: $(Build.SourceBranch)
+          Aprobar significa que el run despliega este commit, no el que haya en la rama al aprobar.
+  - job: Aprobacion3
+    displayName: Tercera aprobacion
+    dependsOn: Aprobacion2
+    pool: server
+    timeoutInMinutes: 10200
+    variables:
+      releaseTag: $[ stageDependencies.Guard.GuardJob.outputs['guard.version'] ]
+    steps:
+    - task: ManualValidation@1
+      displayName: Aprobacion 3 de 3
+      timeoutInMinutes: 10080
+      inputs:
+        notifyUsers: '$(aprobador3)'
+        approvers: '$(aprobador3)'
+        allowApproversToApproveTheirOwnRuns: true
+        onTimeout: reject
         ${{ if eq(parameters.targetEnvironment, 'prod') }}:
           instructions: |
-            Release de DocumentIA a ${{ parameters.targetEnvironment }} (aprobacion 2 de 2).
+            Release de DocumentIA a ${{ parameters.targetEnvironment }} (aprobacion 3 de 3).
             Version: $(releaseTag)
             Commit: $(Build.SourceVersion)
             Rama: $(Build.SourceBranch)
@@ -310,7 +333,7 @@ stages:
             Confirma que las cuatro puertas de PRE estan en PASS y el Smoke publicado en el Test Plan 100069 (RELEASE_MANAGEMENT 2.5).
         ${{ else }}:
           instructions: |
-            Release de DocumentIA a ${{ parameters.targetEnvironment }} (aprobacion 2 de 2).
+            Release de DocumentIA a ${{ parameters.targetEnvironment }} (aprobacion 3 de 3).
             Version: $(releaseTag)
             Commit: $(Build.SourceVersion)
             Rama: $(Build.SourceBranch)
@@ -985,7 +1008,7 @@ stages:
       releaseTag: $[ stageDependencies.Guard.GuardJob.outputs['guard.version'] ]
       resultadoGuard: $[ stageDependencies.Guard.GuardJob.result ]
       resultadoBuild: $[ stageDependencies.Build.BuildJob.result ]
-      resultadoAprobacion: $[ stageDependencies.Aprobacion.Aprobacion2.result ]
+      resultadoAprobacion: $[ stageDependencies.Aprobacion.Aprobacion3.result ]
       resultadoFoto: $[ stageDependencies.Foto.FotoJob.result ]
       resultadoFotoCodigo: $[ stageDependencies.Foto.FotoCodigoJob.result ]
       resultadoMigraciones: $[ stageDependencies.Migraciones.Apply.result ]

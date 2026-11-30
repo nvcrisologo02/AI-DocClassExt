@@ -5,7 +5,7 @@
 .DESCRIPTION
     Comprobaciones, en orden: pwsh >= 7 y az presentes; rama esperada por entorno
     (Get-ReleaseBranchEsperada; dev admite cualquiera); manifiesto valido (Get-ReleaseManifest.ps1);
-    aprobadores.yml con aprobador1 y aprobador2 no vacios; SimularFalloEn vacio salvo en dev; estado del
+    aprobadores.yml con aprobador1, aprobador2 y aprobador3 no vacios; SimularFalloEn vacio salvo en dev; estado del
     registro ReleaseAplicada (Cerrada => yaAplicada=true, el resto de stages se saltan); permisos
     (Test-ReleasePermisos.ps1, salvo -SinPermisos, que solo usan los tests).
 
@@ -15,7 +15,7 @@
 
     aprobadores.yml se lee con una expresion regular, sin libreria YAML. Formato esperado, por cada N:
         - name: aprobadorN
-          value: <correo>
+          value: <correo> o '[<proyecto u organizacion>]\<grupo>' (entre comillas: lleva corchetes)
 
 .PARAMETER Environment
     Entorno: dev, pre o prod.
@@ -141,9 +141,9 @@ if (-not (Test-Path -LiteralPath $AprobadoresPath -PathType Leaf)) {
 }
 else {
     $yml = [System.IO.File]::ReadAllText($AprobadoresPath)
-    foreach ($n in 1, 2) {
-        $mt = [regex]::Match($yml, "-\s*name:\s*aprobador$n\s*\r?\n\s*value:[ \t]*(\S*)")
-        $valor = if ($mt.Success) { $mt.Groups[1].Value.Trim("'", '"') } else { '' }
+    foreach ($n in 1, 2, 3) {
+        $mt = [regex]::Match($yml, "-\s*name:\s*aprobador$n\s*\r?\n\s*value:[ \t]*([^\r\n]*)")
+        $valor = if ($mt.Success) { $mt.Groups[1].Value.Trim().Trim("'", '"').Trim() } else { '' }
         if ([string]::IsNullOrWhiteSpace($valor)) { Add-Fallo "aprobador$n vacio o ausente en aprobadores.yml." }
     }
 }
