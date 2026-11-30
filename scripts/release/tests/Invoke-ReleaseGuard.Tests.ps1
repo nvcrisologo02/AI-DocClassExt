@@ -31,6 +31,10 @@ BeforeAll {
     New-Item -ItemType Directory -Force -Path (Join-Path $script:fixtures 'releases/v1.2.0') | Out-Null
     Copy-Item (Join-Path $script:repo 'releases/v1.2.0/release.json') (Join-Path $script:fixtures 'releases/v1.2.0/release.json') -Force
     Copy-Item (Join-Path $script:repo 'releases/_ensayo/release.json') (Join-Path $script:fixtures 'releases/_ensayo/release.json') -Force
+    # Copia sin cambios.md (antes de crearlos) para los casos de resumen ausente.
+    $script:fixturesSinCambios = Join-Path $TestDrive 'fixtures-sin-cambios'
+    Copy-Item $script:fixtures $script:fixturesSinCambios -Recurse -Force
+    New-TestFile $script:fixtures 'releases/v1.2.0/cambios.md' "- Cambio de prueba uno`n- Cambio de prueba dos`n"
 
     $script:aprobOk = Join-Path $TestDrive 'aprobadores-ok.yml'
     $script:aprobVacio = Join-Path $TestDrive 'aprobadores-vacio.yml'
@@ -42,8 +46,8 @@ BeforeAll {
     [System.IO.File]::WriteAllText($script:aprobGrupo, ($yml -f "'[Otro Proyecto]\Equipo Con Espacios'"))
     [System.IO.File]::WriteAllText($script:aprobSin, "variables:`n  - name: aprobador1`n    value: a@sareb.es`n  - name: aprobador2`n    value: b@sareb.es`n")
 
-    function Invoke-Guard([string]$Env, [string]$Branch, [string]$Aprob = $script:aprobOk, [string]$Simular = '') {
-        $script:out = & $script:guard -Environment $Env -SourceBranch $Branch -RepoRoot $script:fixtures `
+    function Invoke-Guard([string]$Env, [string]$Branch, [string]$Aprob = $script:aprobOk, [string]$Simular = '', [string]$Root = $script:fixtures) {
+        $script:out = & $script:guard -Environment $Env -SourceBranch $Branch -RepoRoot $Root `
             -SqlServer srbsqltest -AprobadoresPath $Aprob -SimularFalloEn $Simular -SinPermisos 6>&1 | Out-String
         $script:code = $LASTEXITCODE
     }
@@ -106,6 +110,42 @@ Describe 'Invoke-ReleaseGuard' {
         $script:out | Should -Match 'variable=manifestPath;isOutput=true\]'
         $script:out | Should -Match 'variable=yaAplicada;isOutput=true\]false'
         $script:out | Should -Match 'variable=ignorarRegistro;isOutput=true\]false'
+    }
+    It 'emite resumenRelease escapado en una sola linea' {
+        Invoke-Guard 'pre' 'refs/heads/develop'
+        $script:code | Should -Be 0
+        $linea = @($script:out -split '\r?\n' | Where-Object { $_ -like '##vso`[task.setvariable variable=resumenRelease;isOutput=true`]*' })
+        $linea.Count | Should -Be 1
+        $linea[0] | Should -Match '\]Que se despliega \(v1\.2\.0 a pre\):%0A- Cambio de prueba uno%0A- Cambio de prueba dos%0APasos de configuracion del manifiesto en pre:%0A'
+        $linea[0] | Should -Match 'aplicar-luna\.ps1 -Environment pre%0A'
+    }
+    It 'falla en pre si falta cambios.md' {
+        Invoke-Guard 'pre' 'refs/heads/develop' -Root $script:fixturesSinCambios
+        $script:code | Should -Be 2
+        $script:out | Should -Match 'task\.logissue type=error.*cambios\.md'
+        $script:out | Should -Not -Match 'variable=resumenRelease'
+    }
+    It 'en dev sin cambios.md sigue y emite sin resumen de cambios' {
+        Invoke-Guard 'dev' 'refs/heads/feature/x' -Root $script:fixturesSinCambios
+        $script:code | Should -Be 0
+        $script:out | Should -Match 'variable=resumenRelease;isOutput=true\]Que se despliega \(_ensayo a dev\):%0A- sin resumen de cambios%0A'
+    }
+    It 'escribe resumenRelease en UTF-8 cuando la salida esta redirigida (proceso hijo, como el agente)' {
+        $root = Join-Path $TestDrive 'fixtures-utf8'
+        Copy-Item $script:fixtures $root -Recurse -Force
+        $tilde = "L$([char]0xED)nea $([char]0xAB)comillas$([char]0xBB)"
+        [System.IO.File]::WriteAllText((Join-Path $root 'releases/_ensayo/cambios.md'), "- $tilde`n", [System.Text.UTF8Encoding]::new($false))
+        $psi = [System.Diagnostics.ProcessStartInfo]::new('pwsh')
+        foreach ($a in @('-NoProfile', '-File', $script:guard, '-Environment', 'dev', '-SourceBranch', 'refs/heads/feature/x', '-RepoRoot', $root,
+                '-SqlServer', 'srbsqltest', '-AprobadoresPath', $script:aprobOk, '-SinPermisos')) { $psi.ArgumentList.Add($a) }
+        $psi.RedirectStandardOutput = $true
+        $psi.StandardOutputEncoding = [System.Text.UTF8Encoding]::new($false)
+        $psi.UseShellExecute = $false
+        $p = [System.Diagnostics.Process]::Start($psi)
+        $salida = $p.StandardOutput.ReadToEnd()
+        $p.WaitForExit()
+        $p.ExitCode | Should -Be 0
+        $salida | Should -Match ([regex]::Escape("variable=resumenRelease;isOutput=true]Que se despliega (_ensayo a dev):%0A- $tilde%0A"))
     }
     It 'acumula todos los fallos en una sola ejecucion' {
         Invoke-Guard 'pre' 'refs/heads/master' $script:aprobVacio 'Codigo'

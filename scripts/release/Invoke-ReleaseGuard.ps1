@@ -7,11 +7,13 @@
     (Get-ReleaseBranchEsperada; dev admite cualquiera); manifiesto valido (Get-ReleaseManifest.ps1);
     aprobadores.yml con aprobador1, aprobador2 y aprobador3 no vacios; SimularFalloEn vacio salvo en dev; estado del
     registro ReleaseAplicada (Cerrada => yaAplicada=true, el resto de stages se saltan); permisos
-    (Test-ReleasePermisos.ps1, salvo -SinPermisos, que solo usan los tests).
+    (Test-ReleasePermisos.ps1, salvo -SinPermisos, que solo usan los tests); resumen para las
+    aprobaciones (New-ReleaseResumenAprobacion.ps1: falla en pre y prod sin releases/<version>/cambios.md).
 
     Se recogen todos los fallos: cada uno sale como ##vso[task.logissue type=error] y, si hay alguno,
-    el script termina con 2. Si no, emite las variables de salida version, manifestPath, yaAplicada e
-    ignorarRegistro (true solo para la version _ensayo) y termina con 0.
+    el script termina con 2. Si no, emite las variables de salida version, manifestPath, yaAplicada,
+    ignorarRegistro (true solo para la version _ensayo) y resumenRelease (texto de varias lineas escapado
+    con ConvertTo-ReleaseValorVso, en UTF-8) y termina con 0.
 
     aprobadores.yml se lee con una expresion regular, sin libreria YAML. Formato esperado, por cada N:
         - name: aprobadorN
@@ -135,6 +137,15 @@ try {
 }
 catch { Add-Fallo "Manifiesto de release no valido: $($_.Exception.Message)" }
 
+# 3b. Resumen para las aprobaciones (version, cambios.md y pasos del entorno). Sin cambios.md falla en pre y prod.
+$resumenRelease = $null
+if ($version) {
+    try {
+        $resumenRelease = (& (Join-Path $PSScriptRoot 'New-ReleaseResumenAprobacion.ps1') -Environment $Environment -RepoRoot $RepoRoot | Out-String).TrimEnd()
+    }
+    catch { Add-Fallo "Resumen de la release para las aprobaciones: $($_.Exception.Message)" }
+}
+
 # 4. Aprobadores.
 if (-not (Test-Path -LiteralPath $AprobadoresPath -PathType Leaf)) {
     Add-Fallo "No existe aprobadores.yml en '$AprobadoresPath'."
@@ -173,8 +184,12 @@ if ($yaAplicada) {
     # Spec: la version ya aplicada termina en verde sin hacer nada y lo dice (se ve en el resumen del run).
     Write-Host "##vso[task.logissue type=warning]La version $version ya esta cerrada en ${Environment}: el run no toca nada."
 }
+# Salida en UTF-8: con la salida redirigida (agente) pwsh usa la pagina OEM y el resumen (cambios.md admite
+# tildes) llegaria corrupto a las aprobaciones.
+try { [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false) } catch { Write-Verbose "OutputEncoding: $($_.Exception.Message)" }
 Write-Host "##vso[task.setvariable variable=version;isOutput=true]$version"
 Write-Host "##vso[task.setvariable variable=manifestPath;isOutput=true]$manifestPath"
 Write-Host "##vso[task.setvariable variable=yaAplicada;isOutput=true]$($yaAplicada.ToString().ToLowerInvariant())"
 Write-Host "##vso[task.setvariable variable=ignorarRegistro;isOutput=true]$($ignorar.ToString().ToLowerInvariant())"
+Write-Host "##vso[task.setvariable variable=resumenRelease;isOutput=true]$(ConvertTo-ReleaseValorVso $resumenRelease)"
 exit 0

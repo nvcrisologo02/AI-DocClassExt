@@ -7,6 +7,7 @@ Convención que lee la pipeline `Release` (stage `Guard`) para saber qué se des
 - `CURRENT`: una línea con la versión en curso (`v1.2.0`). Se toleran espacios y salto de línea final (LF o CRLF).
 - `release.schema.json`: contrato del manifiesto (JSON Schema draft 2020-12). Es documentación; la validación real la hace `scripts/release/Test-ReleaseManifest.ps1` con comprobaciones en PowerShell, sin dependencias externas.
 - `<version>/release.json`: manifiesto de cada versión (`v1.2.0/`).
+- `<version>/cambios.md`: resumen de la versión en lenguaje de negocio para el texto de las tres aprobaciones (de 3 a 8 líneas `- `; solo cuentan esas). Guard lo combina con los pasos del manifiesto del entorno (`scripts/release/New-ReleaseResumenAprobacion.ps1`, tope de 2.000 caracteres) y lo publica como variable de salida `resumenRelease`. Obligatorio en pre y prod: sin él Guard falla. En `_ensayo/` es opcional y sirve para ver el panel de aprobación en DEV.
 - `_ensayo/`: release de ensayo para probar la pipeline en `dev` sin tocar una versión real. Lleva un paso `sql` (`ensayo-dev.sql`) y un paso `ps1` (`ensayo-dev.ps1`, imprime el entorno y la suscripción, sin efectos).
 
 ## Manifiesto

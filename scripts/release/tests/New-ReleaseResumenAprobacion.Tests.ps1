@@ -113,7 +113,7 @@ Describe 'New-ReleaseResumenAprobacion' {
         New-TestFile $root 'releases/v1.2.0/cambios.md' (($vinetas -join "`n") + "`n")
         $t = Invoke-Sut $root 'pre' -Max 800
         $t.Length | Should -BeLessOrEqual 800
-        $t | Should -Match '\(lista completa en docs/releases/v1\.2\.0\.md\)'
+        $t | Should -Match '\(lista completa en docs/releases/v1\.2\.0/release\.md\)'
         $t | Should -Match '(?m)^- Cambio numero 1 x{60}$'
         $t | Should -Not -Match 'Cambio numero 20 '
         foreach ($l in ($t -split "`n" | Where-Object { $_ -like '- Cambio numero*' })) { $l | Should -Match 'x{60}$' }

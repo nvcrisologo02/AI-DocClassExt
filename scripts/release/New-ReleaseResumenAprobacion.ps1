@@ -16,7 +16,7 @@
     Sin cambios.md: en pre y prod lanza una excepcion (no se pide aprobacion de una release sin
     resumen); en dev pone "- sin resumen de cambios". Sin pasos: "- ninguno". Si el texto supera
     -MaxCaracteres, quita vinetas de cambios desde el final (nunca pasos) y anade la remision a
-    docs/releases/<version>.md. Nunca publica valores de app settings ni secretos: solo lo que dice
+    docs/releases/<version>/release.md. Nunca publica valores de app settings ni secretos: solo lo que dice
     el manifiesto y cambios.md.
 
 .PARAMETER UnaLinea
@@ -73,7 +73,7 @@ if ($null -ne $m.embeddings) {
 
 $separador = if ($UnaLinea) { ' | ' } else { "`n" }
 $cabecera = "Que se despliega ($version a ${Environment}):"
-$remision = "(lista completa en docs/releases/$version.md)"
+$remision = "(lista completa en docs/releases/$version/release.md)"
 
 function Join-Resumen([string[]]$Cambios, [bool]$ConRemision) {
     $l = @($cabecera) + $Cambios
