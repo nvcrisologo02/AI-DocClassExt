@@ -1,6 +1,6 @@
 # Runbook de release — DEV → PRE → PRO
 
-> Última revisión: 2026-11-27 (AB#101582: 799 y 832 por defecto en `dev` y el 832 con `dryRun` por defecto; el 802 despliega con `zipDeploy` como el 799). Revisión previa: 2026-11-26 (AB#101570: paso 0.7 de la Fase 0 y nota del Anexo A sobre los step templates); anterior: 2026-11-25 (AB#101450, retirada de los app settings heredados sin efecto); anterior: 2026-11-22 (AB#101447, contraste con los siete `azure-pipelines*.yml`, `scripts/**`, `infra/ai/**` y `docs/releases/`). El catálogo del Anexo A coincide con los YAML; pools: `windows-latest` salvo `docia-mdp-private` (832 entero y Apply de 807). Las menciones a gpt-4o-mini de este documento describen PRE y PRO; en DEV el modelo generativo es gpt-5.6-luna desde el 2026-11-20 (ADR-004). Los checks de aprobación de los environments `pre` y `prod` (checks 64 y 65) existen desde el 2026-09-30; comprobado el 2026-11-23: los dos checks siguen activos (environments `pre` 39 y `prod` 34), los IDs de pipeline del Anexo A coinciden con Azure DevOps (799, 800, 801, 802, 803, 807, 828 y 832) y el secreto `GDC--Endpoint` sigue en `srbkvprodocai` (AB#101451).
+> Última revisión: 2026-11-30 (AB#101584: la Fase 2 pasa a la pipeline Release 842, apartado 2.0; 2.1 a 2.4 quedan como respaldo manual; 842 en el Anexo A). Revisión previa: 2026-11-27 (AB#101582: 799 y 832 por defecto en `dev` y el 832 con `dryRun` por defecto; el 802 despliega con `zipDeploy` como el 799). Revisión previa: 2026-11-26 (AB#101570: paso 0.7 de la Fase 0 y nota del Anexo A sobre los step templates); anterior: 2026-11-25 (AB#101450, retirada de los app settings heredados sin efecto); anterior: 2026-11-22 (AB#101447, contraste con los siete `azure-pipelines*.yml`, `scripts/**`, `infra/ai/**` y `docs/releases/`). El catálogo del Anexo A coincide con los YAML; pools: `windows-latest` salvo `docia-mdp-private` (832 entero y Apply de 807). Las menciones a gpt-4o-mini de este documento describen PRE y PRO; en DEV el modelo generativo es gpt-5.6-luna desde el 2026-11-20 (ADR-004). Los checks de aprobación de los environments `pre` y `prod` (checks 64 y 65) existen desde el 2026-09-30; comprobado el 2026-11-23: los dos checks siguen activos (environments `pre` 39 y `prod` 34), los IDs de pipeline del Anexo A coinciden con Azure DevOps (799, 800, 801, 802, 803, 807, 828 y 832) y el secreto `GDC--Endpoint` sigue en `srbkvprodocai` (AB#101451).
 
 Procedimiento permanente para llevar una versión de DocumentIA desde `develop` hasta PRO con
 PRE como puerta técnica obligatoria. Sustituye a la versión anterior de este documento (agosto
@@ -83,7 +83,7 @@ Prerrequisitos: `develop` contiene todo lo que va en la release y `origin/develo
       pwsh ./scripts/database/query-sql.ps1 -Server srbsqlprodocai.database.windows.net -Query "SELECT TOP 1 MigrationId FROM __EFMigrationsHistory ORDER BY MigrationId DESC"
 
 - [ ] **0.6** Identificar cambios de configuración (ModeloConfigs, PromptTemplates, Tipologias, CatalogoTdn1, CatalogoTdn2, PluginTipologiaConfigs) y de artefactos de IA (`infra/ai/deployments.<env>.json`, `infra/ai/cu-analyzers.json`, `infra/ai/di-artifacts.json`). Anotar en `release.md`.
-- [ ] **0.7** Fijar la versión en `releases/CURRENT` (una línea, por ejemplo `v1.2.0`) y los pasos de configuración de la release en `releases/<versión>/release.json` (convención en `releases/README.md`; `"pasos": []` si no hay scripts). Validar con `pwsh -NoProfile -File ./scripts/release/Test-ReleaseManifest.ps1 -ManifestPath ./releases/<versión>/release.json` (exit 0). Lo lee la pipeline Release, que llega con el hito 2; hasta el hito 3 la Fase 2 no cambia y sigue como está descrita aquí.
+- [ ] **0.7** Fijar la versión en `releases/CURRENT` (una línea, por ejemplo `v1.2.0`) y los pasos de configuración de la release en `releases/<versión>/release.json` (convención en `releases/README.md`; `"pasos": []` si no hay scripts). Validar con `pwsh -NoProfile -File ./scripts/release/Test-ReleaseManifest.ps1 -ManifestPath ./releases/<versión>/release.json` (exit 0). Lo lee la pipeline Release (842). Escribir también `releases/<versión>/cambios.md` (resumen para las aprobaciones, ver 2.0.1).
 
 Verificación: `release.md` tiene commit, versión, tag anterior y las tres listas de la sección
 "Contenido de la release" (migraciones y scripts fuera de EF, configuración, IA), aunque estén
@@ -131,6 +131,39 @@ proyecto; plataforma solo si falta cuota, rol o red.
 Prerrequisitos: Fase 1 completa. El SPN de la service connection de PRE está dado de alta en la
 BD (`scripts/database/grant-pipeline-sql-user.sql`, one-time por entorno; lo ejecuta un
 administrador de Entra del servidor SQL, plataforma si el proyecto no lo es).
+
+### 2.0 Camino principal: pipeline Release (842)
+
+Desde la v1.2.0 (AB#101584) la Fase 2 se ejecuta con la pipeline **Release** (ID 842,
+`azure-pipelines-release.yml`; ADR-007 y ADR-008): un run por entorno que hace en orden
+esquema, IA, código, configuración y altas, verifica con el smoke y, si algo falla, deshace solo
+lo hecho. Los apartados 2.1 a 2.4 quedan como camino manual de respaldo (guía de la release, por
+ejemplo [GUIA_OPERADOR_PRE.md](../releases/v1.2.0/GUIA_OPERADOR_PRE.md)). La pipeline cubre la
+puerta 1 (smoke) y deja el export de referencia de la puerta 4; las puertas 2 y 3 se pasan aparte
+según 2.5. Detalle técnico de stages, jobs y artefactos: [pipelines/README.md](../../pipelines/README.md#pipeline-release).
+
+- [ ] **2.0.1** Antes de lanzar: `releases/CURRENT` dice la versión, `releases/<versión>/release.json` lleva los pasos de configuración y `releases/<versión>/cambios.md` el resumen en lenguaje de negocio (líneas que empiezan por «- », se recomiendan de 3 a 8; sin fichero o sin ninguna viñeta Guard no deja lanzar en pre ni prod), todo en `develop`. `pwsh -NoProfile -File ./scripts/release/Test-ReleaseManifest.ps1 -ManifestPath ./releases/<versión>/release.json` sale con 0. Avisar a los tres aprobadores de `pipelines/templates/variables/aprobadores.yml` (hoy: Ignacio Varas, `[sareb]\OperacionesIT` y `[AI DocClassExt]\Aprobadores Techedge`) de la ventana.
+- [ ] **2.0.2** Lanzar: Pipelines → *Release* → *Run pipeline*. Rama `develop` para pre (`master` para prod, Fase 4); `targetEnvironment=pre`; `simularFalloEn=ninguna`. En la cabecera del run comprobar rama, parámetros y commit (debe ser el HEAD de `develop` que se anota en `release.md`). Si no coinciden, cancelar: hasta la tercera aprobación no se ha tocado nada.
+- [ ] **2.0.3** Guard (solo lectura, unos minutos): comprueba rama, manifiesto y `cambios.md`, aprobadores, registro `dbo.ReleaseAplicada`, permisos de la service connection y Kudu de las tres apps. Si falla, el run acaba en rojo sin tocar nada: corregir la causa y lanzar un run nuevo. Si la versión ya está cerrada en ese entorno, el run termina en verde sin hacer nada y con un aviso.
+- [ ] **2.0.4** Build y aprobaciones, en paralelo. Build compila y pasa los tests. Las aprobaciones se piden una tras otra (1 Ignacio, 2 OperacionesIT, 3 Techedge), cada una cuando se concede la anterior, con un plazo de 7 días cada una. Cada aviso muestra versión, commit, rama y el resumen de lo que se despliega (cambios de `cambios.md` y pasos del manifiesto para ese entorno). Aprobar significa desplegar ese commit, no el que tenga la rama en ese momento. Un rechazo o un plazo vencido dejan el run en rojo sin haber tocado nada. En prod la tercera pide además confirmar las cuatro puertas de PRE.
+- [ ] **2.0.5** Tras la tercera aprobación la pipeline sigue sola. No tocar el entorno a mano mientras corre.
+
+  | Stage | Qué hace | Si falla |
+  |---|---|---|
+  | Foto | Pausa la ingesta (`AzureWebJobs.IngestDocument.Disabled`), espera a que se vacíen las orquestaciones en curso y guarda copia de app settings, tablas de configuración (`<Tabla>__rel_<BuildId>`) y código de las tres apps. | `FotoFallida` reactiva la ingesta; no se ha tocado nada más. |
+  | Migraciones | Migraciones EF (como el 807). | Vuelta atrás |
+  | IA | Export de la configuración del origen y promoción de los artefactos de IA (como el 832): deployments y analyzers. | Vuelta atrás |
+  | Codigo | Despliega Functions con sus settings, Admin y AssetResolver, y valida la configuración (como el 799). | Vuelta atrás |
+  | Configuracion | Pasos de `release.json` del entorno, borrado de secretos heredados de Key Vault, ciclo de vida del storage y reinicio con health. | Vuelta atrás |
+  | Altas | Solo pre y prod: alta de la configuración que falta por clave natural (832 con `applyMissingConfig=true`, ADR-005). | Vuelta atrás |
+  | Verificacion | Export de la configuración final, diff frente al origen, smoke E2E y publicación en el Test Plan 100069. | Vuelta atrás |
+  | Fin | Reactiva la ingesta, registra la versión como cerrada y publica el artefacto `release-<env>-<build>` con `resumen.md`. | Run en rojo; el siguiente run lo rehace. |
+
+- [ ] **2.0.6** Vuelta atrás automática (stage `VueltaAtras`): si falla cualquier stage de Migraciones a Verificacion, restaura las tablas de configuración y los app settings desde la foto, redespliega el código de la foto en las apps que llegaron a desplegarse, marca la versión como revertida, reactiva la ingesta y deja el run en rojo con `resumen.md`. No deshace: migraciones EF, analyzers de CU copiados, secretos heredados borrados, deployments de IA (aditivos) ni el artefacto de embeddings copiado (ADR-007). Abrir `resumen.md`: debe decir «Vuelta atras: completa»; si dice «INCOMPLETA», terminar a mano con el Anexo B.
+- [ ] **2.0.7** Cancelar: antes de la tercera aprobación se cancela o se rechaza sin consecuencias. Después de `Foto` no se cancela salvo emergencia: un run cancelado no dispara la vuelta atrás y deja la ingesta pausada y el entorno a medias. Pasos para ese caso en [pipelines/README.md, «Cancelar o reintentar»](../../pipelines/README.md#cancelar-o-reintentar).
+- [ ] **2.0.8** Reintentar: siempre con un run nuevo, nunca con *Rerun failed jobs* ni *Retry stage*. Guard lee el registro y los pasos del manifiesto ya aplicados se saltan por hash.
+- [ ] **2.0.9** Volver atrás una release que terminó en verde: no hay botón. Se decide en la Fase 3 y se hace por capas con el Anexo B. Las copias `<Tabla>__rel_<BuildId>` del run siguen en la BD.
+- [ ] **2.0.10** Registrar en `docs/releases/<versión>/release.md` (tabla «Runs de pipeline») y en `runbook.md` el run, su resultado y el enlace al artefacto `release-<env>-<build>`. Después, puertas 2 a 4 según 2.5.
 
 ### 2.1 Esquema
 
@@ -350,6 +383,11 @@ Vuelta atrás: sin "go" no hay Fase 4. La release vuelve a 0.1.
 Objetivo: desplegar en PRO lo mismo que se validó en PRE, en el mismo orden. Ejecutor: proyecto;
 plataforma solo si hay cuota, roles o red.
 
+Con la pipeline Release (842) la Fase 4 son los pasos 2.0.1 a 2.0.10 con `targetEnvironment=prod`
+y rama `master`. Siguen aplicando, porque la pipeline no los hace: 4.1 (copia completa de la BD,
+antes de lanzar), 4.8 (backfills) y 4.9 (observación de una hora). El resto de pasos 4.x describe
+el camino manual de respaldo.
+
 Prerrequisitos: "go" de 3.4. Ventana acordada con negocio si la release lleva migraciones que
 bloquean tablas grandes.
 
@@ -457,6 +495,7 @@ la release no toca los demás componentes ni la configuración de bootstrap (803
 | 801 | AI DocClassExt (AssetResolver) | `azure-pipelines-assetresolver.yml` | `targetEnvironment` (default dev) | Build → Deploy | ninguno |
 | 803 | AI DocClassExt azure-pipelines-bootstrap. | `azure-pipelines-bootstrap.yml` | `targetEnvironment` (default dev) | Bootstrap | `check-azure-permissions.ps1`, `set-keyvault-secrets.ps1`, `verify-prod-prereqs.ps1`, `set-functionapp-keyvault-references.ps1`, `ensure-app-settings.ps1`, `validate-azure-appsettings-contract.ps1`. No borra los app settings heredados (AB#101450): un re-bootstrap de un entorno sin limpiar fallará en el contrato (`forbiddenSettings`) hasta pasar el 799 o el 802 |
 | 807 | Migrations-BD | `azure-pipelines-migrations.yml` | `targetEnvironment` (default dev), `addTransientFirewallRule` (bool, default false), `backfillClaveIntencion` (bool, default false; AB#100930, ver 4.8) | Generate (agente hosted, `dotnet ef migrations script --idempotent`) → Apply (pool `docia-mdp-private`) | `scripts/deployment/apply-migrations.ps1`, `scripts/database/backfill-clave-intencion.ps1` |
+| 842 | Release | `azure-pipelines-release.yml` | `targetEnvironment` (dev/pre/prod, default dev; pre exige `develop` y prod `master`), `simularFalloEn` (solo dev) | Guard → Build y Aprobacion (3 `ManualValidation`) → Foto → Migraciones → IA → Codigo → Configuracion → Altas (pre y prod) → Verificacion → Fin; FotoFallida y VueltaAtras si falla | `scripts/release/*.ps1` y los step templates de 799, 807 y 832 (ver 2.0) |
 | 828 | AI DocClassExt (828) | no identificado en el repo | — | — | definición sin fichero identificado; comprobar en ADO antes de usarla |
 | 832 | AI DocClassExt (AiArtifacts) | `azure-pipelines-ai-artifacts.yml` | `targetEnvironment` (dev/pre/prod, default dev desde AB#101582), `fromProd`, `preGatesPassed`, `releaseTag` (default `auto` = `build-<id>`), `runValidation`, `dryRun` (default `true` desde AB#101582) | Guard → Export (origen del salto; no con `fromProd`) → AiArtifacts (pool `docia-mdp-private`, environment del destino) → ConfigSeed (solo diff; no con `fromProd`). Ver 2.4 | `scripts/ai/export-config-release.ps1`, `copy-labeling-dataset.ps1`, `apply-deployments.ps1` (fuera de `prod`), `copy-cu-analyzers.ps1`, `copy-di-artifacts.ps1`, `validate-analyzer.ps1`, `scripts/database/diff-config-exports.py` |
 

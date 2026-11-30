@@ -218,3 +218,12 @@ Describe 'Get-ReleaseKuduToken' {
         Get-ReleaseKuduToken 6>$null | Should -BeNullOrEmpty
     }
 }
+
+Describe 'ConvertTo-ReleaseValorVso' {
+    It 'escapa porcentaje, saltos, punto y coma y corchete' {
+        ConvertTo-ReleaseValorVso "85% a;b]`r`nc" | Should -BeExactly '85%AZP25 a%3Bb%5D%0D%0Ac'
+    }
+    It 'devuelve cadena vacia con null' {
+        ConvertTo-ReleaseValorVso $null | Should -BeExactly ''
+    }
+}

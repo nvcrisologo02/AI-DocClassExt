@@ -17,7 +17,7 @@ name: Release-$(Date:yyyyMMdd)$(Rev:.r)
 #     llega a cada job como variable releaseTag. Se pasa a los templates como macro '$(releaseTag)', que se
 #     expande al ejecutar el paso, de modo que los ficheros de db-config se llaman
 #     config-<version>-<origen>.sql.
-#   - Las variables de salida de Guard (version, manifestPath, yaAplicada, ignorarRegistro) se leen con
+#   - Las variables de salida de Guard (version, manifestPath, yaAplicada, ignorarRegistro, resumenRelease) se leen con
 #     stageDependencies.Guard.GuardJob.outputs['guard.<variable>'] en variables de job y con
 #     dependencies.Guard.outputs['GuardJob.guard.<variable>'] en condiciones de stage. Por eso toda stage
 #     que las usa lista Guard en dependsOn (las salidas solo llegan a una stage que depende de forma directa).
@@ -270,6 +270,7 @@ stages:
     timeoutInMinutes: 10200
     variables:
       releaseTag: $[ stageDependencies.Guard.GuardJob.outputs['guard.version'] ]
+      resumenRelease: $[ stageDependencies.Guard.GuardJob.outputs['guard.resumenRelease'] ]
     steps:
     - task: ManualValidation@1
       displayName: Aprobacion 1 de 3
@@ -285,6 +286,7 @@ stages:
           Commit: $(Build.SourceVersion)
           Rama: $(Build.SourceBranch)
           Aprobar significa que el run despliega este commit, no el que haya en la rama al aprobar.
+          $(resumenRelease)
   - job: Aprobacion2
     displayName: Segunda aprobacion
     dependsOn: Aprobacion1
@@ -292,6 +294,7 @@ stages:
     timeoutInMinutes: 10200
     variables:
       releaseTag: $[ stageDependencies.Guard.GuardJob.outputs['guard.version'] ]
+      resumenRelease: $[ stageDependencies.Guard.GuardJob.outputs['guard.resumenRelease'] ]
     steps:
     - task: ManualValidation@1
       displayName: Aprobacion 2 de 3
@@ -307,6 +310,7 @@ stages:
           Commit: $(Build.SourceVersion)
           Rama: $(Build.SourceBranch)
           Aprobar significa que el run despliega este commit, no el que haya en la rama al aprobar.
+          $(resumenRelease)
   - job: Aprobacion3
     displayName: Tercera aprobacion
     dependsOn: Aprobacion2
@@ -314,6 +318,7 @@ stages:
     timeoutInMinutes: 10200
     variables:
       releaseTag: $[ stageDependencies.Guard.GuardJob.outputs['guard.version'] ]
+      resumenRelease: $[ stageDependencies.Guard.GuardJob.outputs['guard.resumenRelease'] ]
     steps:
     - task: ManualValidation@1
       displayName: Aprobacion 3 de 3
@@ -330,6 +335,7 @@ stages:
             Commit: $(Build.SourceVersion)
             Rama: $(Build.SourceBranch)
             Aprobar significa que el run despliega este commit, no el que haya en la rama al aprobar.
+            $(resumenRelease)
             Confirma que las cuatro puertas de PRE estan en PASS y el Smoke publicado en el Test Plan 100069 (RELEASE_MANAGEMENT 2.5).
         ${{ else }}:
           instructions: |
@@ -338,6 +344,7 @@ stages:
             Commit: $(Build.SourceVersion)
             Rama: $(Build.SourceBranch)
             Aprobar significa que el run despliega este commit, no el que haya en la rama al aprobar.
+            $(resumenRelease)
 
 # ------------------------------------------------------------------------------------------------
 # 4. Foto: mantenimiento, drenado y foto de las capas que la release toca (settings, BD y codigo).

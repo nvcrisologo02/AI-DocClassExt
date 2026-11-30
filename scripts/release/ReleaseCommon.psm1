@@ -425,7 +425,18 @@ function Get-ReleaseAzUltimoExitCode {
     return $script:UltimoExitCodeAz
 }
 
-Export-ModuleMember -Function ConvertTo-ReleaseArgumentList, Get-ReleaseContentHash, New-EmbeddingsSql,
+function ConvertTo-ReleaseValorVso {
+    <#
+    .SYNOPSIS
+        Escapa un valor para ##vso[task.setvariable]: % (primero), CR, LF, ; y ].
+        Secuencias de la documentacion de logging commands de Azure Pipelines.
+    #>
+    param([AllowNull()][AllowEmptyString()][string]$Valor)
+    if ([string]::IsNullOrEmpty($Valor)) { return '' }
+    return $Valor.Replace('%', '%AZP25').Replace("`r", '%0D').Replace("`n", '%0A').Replace(';', '%3B').Replace(']', '%5D')
+}
+
+Export-ModuleMember -Function ConvertTo-ReleaseValorVso, ConvertTo-ReleaseArgumentList, Get-ReleaseContentHash, New-EmbeddingsSql,
     Get-ReleaseBranchEsperada, ConvertTo-EnvironmentAlias, Get-DryRunSwitchName, Invoke-ReleaseSql,
     Invoke-ReleaseSqlTransaccion, New-ReleaseRestoreSql, Invoke-ReleaseAz, ConvertTo-ReleaseAzArgumento, Get-ReleaseAzUltimoExitCode, Get-ReleaseKuduToken,
     Start-ReleaseKuduDespertar
