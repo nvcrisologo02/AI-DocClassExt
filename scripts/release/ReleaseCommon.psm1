@@ -102,13 +102,22 @@ function New-EmbeddingsSql {
 function Get-ReleaseBranchEsperada {
     <#
     .SYNOPSIS
-        Rama que debe desplegarse en el entorno: pre -> develop, prod -> master, dev -> cualquiera ($null).
+        Rama que debe desplegarse en el entorno: pre -> release/<version>, prod -> master, dev -> cualquiera ($null).
+    .DESCRIPTION
+        En pre la rama es la de la version del manifiesto (release/v1.2.0 para la v1.2.0), cortada de develop con
+        lo que esta en DEV. Sin -Version, pre lanza excepcion.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][ValidateSet('dev', 'pre', 'prod')][string]$Environment)
+    param(
+        [Parameter(Mandatory)][ValidateSet('dev', 'pre', 'prod')][string]$Environment,
+        [string]$Version
+    )
     switch ($Environment) {
-        'pre' { 'refs/heads/develop' }
+        'pre' {
+            if ([string]::IsNullOrWhiteSpace($Version)) { throw 'Get-ReleaseBranchEsperada: pre necesita -Version.' }
+            "refs/heads/release/$Version"
+        }
         'prod' { 'refs/heads/master' }
         default { $null }
     }

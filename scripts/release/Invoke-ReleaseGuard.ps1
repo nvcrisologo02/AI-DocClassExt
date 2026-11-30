@@ -3,8 +3,9 @@
     Stage Guard de la pipeline Release: valida rama, manifiesto, aprobadores, simulacion, registro y permisos.
 
 .DESCRIPTION
-    Comprobaciones, en orden: pwsh >= 7 y az presentes; rama esperada por entorno
-    (Get-ReleaseBranchEsperada; dev admite cualquiera); manifiesto valido (Get-ReleaseManifest.ps1);
+    Comprobaciones, en orden: pwsh >= 7 y az presentes; manifiesto valido (Get-ReleaseManifest.ps1);
+    rama esperada por entorno (Get-ReleaseBranchEsperada: pre exige release/<version del manifiesto>, prod master
+    y dev admite cualquiera);
     aprobadores.yml con aprobador1, aprobador2 y aprobador3 no vacios; SimularFalloEn vacio salvo en dev; estado del
     registro ReleaseAplicada (Cerrada => yaAplicada=true, el resto de stages se saltan); permisos
     (Test-ReleasePermisos.ps1, salvo -SinPermisos, que solo usan los tests); resumen para las
@@ -121,12 +122,6 @@ if ($SoloKudu) {
 if ($PSVersionTable.PSVersion.Major -lt 7) { Add-Fallo "Se requiere pwsh 7 o superior (version actual: $($PSVersionTable.PSVersion))." }
 if (-not (Get-Command az -ErrorAction SilentlyContinue)) { Add-Fallo 'No se encuentra az en el PATH.' }
 
-# 2. Rama esperada.
-$esperada = Get-ReleaseBranchEsperada -Environment $Environment
-if ($esperada -and $SourceBranch -cne $esperada) {
-    Add-Fallo "Rama '$SourceBranch' no valida para '$Environment': se esperaba '$esperada'."
-}
-
 # 3. Manifiesto.
 $version = $null
 $manifestPath = $null
@@ -136,6 +131,15 @@ try {
     $manifestPath = $m.manifestPath
 }
 catch { Add-Fallo "Manifiesto de release no valido: $($_.Exception.Message)" }
+
+# 3a. Rama esperada (pre necesita la version del manifiesto: release/<version>). Si el manifiesto
+# no es valido ya hay fallo y la rama de pre no se puede calcular.
+if ($Environment -ne 'pre' -or $version) {
+    $esperada = Get-ReleaseBranchEsperada -Environment $Environment -Version $version
+    if ($esperada -and $SourceBranch -cne $esperada) {
+        Add-Fallo "Rama '$SourceBranch' no valida para '$Environment': se esperaba '$esperada'."
+    }
+}
 
 # 3b. Resumen para las aprobaciones (version, cambios.md y pasos del entorno). Sin cambios.md falla en pre y prod.
 $resumenRelease = $null

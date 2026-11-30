@@ -52,10 +52,13 @@ Describe 'New-EmbeddingsSql' {
 }
 
 Describe 'Get-ReleaseBranchEsperada' {
-    It 'pre->develop, prod->master, dev->null' {
-        Get-ReleaseBranchEsperada -Environment pre | Should -Be 'refs/heads/develop'
+    It 'pre->release/<version>, prod->master, dev->null' {
+        Get-ReleaseBranchEsperada -Environment pre -Version v1.2.0 | Should -Be 'refs/heads/release/v1.2.0'
         Get-ReleaseBranchEsperada -Environment prod | Should -Be 'refs/heads/master'
         Get-ReleaseBranchEsperada -Environment dev | Should -BeNullOrEmpty
+    }
+    It 'pre sin version lanza excepcion' {
+        { Get-ReleaseBranchEsperada -Environment pre } | Should -Throw '*necesita -Version*'
     }
 }
 

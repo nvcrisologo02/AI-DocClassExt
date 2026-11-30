@@ -66,6 +66,9 @@ manual usa `az login` (sin credenciales en claro).
 "Desde el commit candidato" (el de 0.1): los pasos locales se ejecutan tras
 `git checkout <commit>`; los pipelines se lanzan sobre `develop` y en el resumen del run se
 comprueba que el commit es el candidato. Si `develop` ha avanzado, no se sigue hasta aclararlo.
+La pipeline Release (842) no se lanza sobre `develop` en pre: se lanza sobre la rama
+`release/vX.Y.Z`, cortada del commit candidato (2.0.1), que congela la foto de DEV mientras
+`develop` sigue avanzando. Guard rechaza en pre cualquier otra rama.
 
 ## Fase 0 — Preparación y versión
 
@@ -142,8 +145,8 @@ ejemplo [GUIA_OPERADOR_PRE.md](../releases/v1.2.0/GUIA_OPERADOR_PRE.md)). La pip
 puerta 1 (smoke) y deja el export de referencia de la puerta 4; las puertas 2 y 3 se pasan aparte
 según 2.5. Detalle técnico de stages, jobs y artefactos: [pipelines/README.md](../../pipelines/README.md#pipeline-release).
 
-- [ ] **2.0.1** Antes de lanzar: `releases/CURRENT` dice la versión, `releases/<versión>/release.json` lleva los pasos de configuración y `releases/<versión>/cambios.md` el resumen en lenguaje de negocio (líneas que empiezan por «- », se recomiendan de 3 a 8; sin fichero o sin ninguna viñeta Guard no deja lanzar en pre ni prod), todo en `develop`. `pwsh -NoProfile -File ./scripts/release/Test-ReleaseManifest.ps1 -ManifestPath ./releases/<versión>/release.json` sale con 0. Avisar a los tres aprobadores de `pipelines/templates/variables/aprobadores.yml` (hoy: Ignacio Varas, `[sareb]\OperacionesIT` y `[AI DocClassExt]\Aprobadores Techedge`) de la ventana.
-- [ ] **2.0.2** Lanzar: Pipelines → *Release* → *Run pipeline*. Rama `develop` para pre (`master` para prod, Fase 4); `targetEnvironment=pre`; `simularFalloEn=ninguna`. En la cabecera del run comprobar rama, parámetros y commit (debe ser el HEAD de `develop` que se anota en `release.md`). Si no coinciden, cancelar: hasta la tercera aprobación no se ha tocado nada.
+- [ ] **2.0.1** Antes de lanzar: `releases/CURRENT` dice la versión, `releases/<versión>/release.json` lleva los pasos de configuración y `releases/<versión>/cambios.md` el resumen en lenguaje de negocio (líneas que empiezan por «- », se recomiendan de 3 a 8; sin fichero o sin ninguna viñeta Guard no deja lanzar en pre ni prod), todo en `develop`. Crear la rama de la versión desde el commit candidato y subirla: `git branch release/<versión> <commit> && git push origin release/<versión>` (Guard solo acepta en pre `release/<versión de releases/CURRENT>`). `pwsh -NoProfile -File ./scripts/release/Test-ReleaseManifest.ps1 -ManifestPath ./releases/<versión>/release.json` sale con 0. Avisar a los tres aprobadores de `pipelines/templates/variables/aprobadores.yml` (hoy: Ignacio Varas, `[sareb]\OperacionesIT` y `[AI DocClassExt]\Aprobadores Techedge`) de la ventana.
+- [ ] **2.0.2** Lanzar: Pipelines → *Release* → *Run pipeline*. Rama `release/<versión>` para pre (`master` para prod, Fase 4); `targetEnvironment=pre`; `simularFalloEn=ninguna`. En la cabecera del run comprobar rama, parámetros y commit (debe ser el HEAD de `release/<versión>`, el commit candidato que se anota en `release.md`). Si no coinciden, cancelar: hasta la tercera aprobación no se ha tocado nada.
 - [ ] **2.0.3** Guard (solo lectura, unos minutos): comprueba rama, manifiesto y `cambios.md`, aprobadores, registro `dbo.ReleaseAplicada`, permisos de la service connection y Kudu de las tres apps. Si falla, el run acaba en rojo sin tocar nada: corregir la causa y lanzar un run nuevo. Si la versión ya está cerrada en ese entorno, el run termina en verde sin hacer nada y con un aviso.
 - [ ] **2.0.4** Build y aprobaciones, en paralelo. Build compila y pasa los tests. Las aprobaciones se piden una tras otra (1 Ignacio, 2 OperacionesIT, 3 Techedge), cada una cuando se concede la anterior, con un plazo de 7 días cada una. Cada aviso muestra versión, commit, rama y el resumen de lo que se despliega (cambios de `cambios.md` y pasos del manifiesto para ese entorno). Aprobar significa desplegar ese commit, no el que tenga la rama en ese momento. Un rechazo o un plazo vencido dejan el run en rojo sin haber tocado nada. En prod la tercera pide además confirmar las cuatro puertas de PRE.
 - [ ] **2.0.5** Tras la tercera aprobación la pipeline sigue sola. No tocar el entorno a mano mientras corre.
@@ -355,8 +358,8 @@ Anotar en `release.md` el commit del repo DocumentIA.Batch usado.
 
 Verificación: 2.1 a 2.4 marcados o tachados con motivo, y las cuatro puertas en la tabla de
 aprobación de `release.md` (la 3 puede quedar pendiente hasta el día siguiente o figurar como N/A con motivo).
-Vuelta atrás: si una puerta falla, se corrige en `develop`, se vuelve a 0.1 con un commit nuevo
-y se repite la Fase 2 entera. No se parchea PRE a mano.
+Vuelta atrás: si una puerta falla, se corrige en `develop`, se vuelve a 0.1 con un commit nuevo,
+se lleva `release/vX.Y.Z` a ese commit y se repite la Fase 2 entera. No se parchea PRE a mano.
 
 ## Fase 3 — Aprobación
 
@@ -477,7 +480,7 @@ esa misma confirmación. Work items, `release.md` y la fila del README se corrig
 ## Anexo A — Catálogo de pipelines
 
 Todos con `trigger: none` y `pr: none`: se lanzan a mano desde Azure DevOps ("Run pipeline")
-eligiendo rama `develop` y el parámetro `targetEnvironment`. Pools: `windows-latest` en todos salvo
+eligiendo rama `develop` y el parámetro `targetEnvironment` (la 842 en pre, sobre `release/vX.Y.Z`). Pools: `windows-latest` en todos salvo
 `docia-mdp-private`, que usa el pipeline 832 entero y el stage Apply de 807. Los pipelines por
 componente (800, 801, 802) sirven para redespliegues incrementales y asumen un entorno ya inicializado con 803 o
 con un run previo de 799. Fuente única de los endpoints de IA por entorno:
@@ -495,7 +498,7 @@ la release no toca los demás componentes ni la configuración de bootstrap (803
 | 801 | AI DocClassExt (AssetResolver) | `azure-pipelines-assetresolver.yml` | `targetEnvironment` (default dev) | Build → Deploy | ninguno |
 | 803 | AI DocClassExt azure-pipelines-bootstrap. | `azure-pipelines-bootstrap.yml` | `targetEnvironment` (default dev) | Bootstrap | `check-azure-permissions.ps1`, `set-keyvault-secrets.ps1`, `verify-prod-prereqs.ps1`, `set-functionapp-keyvault-references.ps1`, `ensure-app-settings.ps1`, `validate-azure-appsettings-contract.ps1`. No borra los app settings heredados (AB#101450): un re-bootstrap de un entorno sin limpiar fallará en el contrato (`forbiddenSettings`) hasta pasar el 799 o el 802 |
 | 807 | Migrations-BD | `azure-pipelines-migrations.yml` | `targetEnvironment` (default dev), `addTransientFirewallRule` (bool, default false), `backfillClaveIntencion` (bool, default false; AB#100930, ver 4.8) | Generate (agente hosted, `dotnet ef migrations script --idempotent`) → Apply (pool `docia-mdp-private`) | `scripts/deployment/apply-migrations.ps1`, `scripts/database/backfill-clave-intencion.ps1` |
-| 842 | Release | `azure-pipelines-release.yml` | `targetEnvironment` (dev/pre/prod, default dev; pre exige `develop` y prod `master`), `simularFalloEn` (solo dev) | Guard → Build y Aprobacion (3 `ManualValidation`) → Foto → Migraciones → IA → Codigo → Configuracion → Altas (pre y prod) → Verificacion → Fin; FotoFallida y VueltaAtras si falla | `scripts/release/*.ps1` y los step templates de 799, 807 y 832 (ver 2.0) |
+| 842 | Release | `azure-pipelines-release.yml` | `targetEnvironment` (dev/pre/prod, default dev; pre exige `release/<versión>` y prod `master`), `simularFalloEn` (solo dev) | Guard → Build y Aprobacion (3 `ManualValidation`) → Foto → Migraciones → IA → Codigo → Configuracion → Altas (pre y prod) → Verificacion → Fin; FotoFallida y VueltaAtras si falla | `scripts/release/*.ps1` y los step templates de 799, 807 y 832 (ver 2.0) |
 | 828 | AI DocClassExt (828) | no identificado en el repo | — | — | definición sin fichero identificado; comprobar en ADO antes de usarla |
 | 832 | AI DocClassExt (AiArtifacts) | `azure-pipelines-ai-artifacts.yml` | `targetEnvironment` (dev/pre/prod, default dev desde AB#101582), `fromProd`, `preGatesPassed`, `releaseTag` (default `auto` = `build-<id>`), `runValidation`, `dryRun` (default `true` desde AB#101582) | Guard → Export (origen del salto; no con `fromProd`) → AiArtifacts (pool `docia-mdp-private`, environment del destino) → ConfigSeed (solo diff; no con `fromProd`). Ver 2.4 | `scripts/ai/export-config-release.ps1`, `copy-labeling-dataset.ps1`, `apply-deployments.ps1` (fuera de `prod`), `copy-cu-analyzers.ps1`, `copy-di-artifacts.ps1`, `validate-analyzer.ps1`, `scripts/database/diff-config-exports.py` |
 

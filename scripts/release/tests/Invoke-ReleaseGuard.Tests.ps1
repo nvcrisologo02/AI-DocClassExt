@@ -63,6 +63,16 @@ Describe 'Invoke-ReleaseGuard' {
         $script:code | Should -Be 2
         $script:out | Should -Match 'task\.logissue type=error'
     }
+    It 'rechaza develop en pre: pre exige release/<version>' {
+        Invoke-Guard 'pre' 'refs/heads/develop'
+        $script:code | Should -Be 2
+        $script:out | Should -Match "se esperaba 'refs/heads/release/v1\.2\.0'"
+    }
+    It 'rechaza en pre una rama release de otra version' {
+        Invoke-Guard 'pre' 'refs/heads/release/v1.1.0'
+        $script:code | Should -Be 2
+        $script:out | Should -Match "no valida para 'pre'"
+    }
     It 'acepta cualquier rama en dev y fija ignorarRegistro=true' {
         Invoke-Guard 'dev' 'refs/heads/feature/x'
         $script:code | Should -Be 0
@@ -70,41 +80,41 @@ Describe 'Invoke-ReleaseGuard' {
         $script:out | Should -Match 'variable=version;isOutput=true\]_ensayo'
     }
     It 'rechaza SimularFalloEn fuera de dev' {
-        Invoke-Guard 'pre' 'refs/heads/develop' $script:aprobOk 'Codigo'
+        Invoke-Guard 'pre' 'refs/heads/release/v1.2.0' $script:aprobOk 'Codigo'
         $script:code | Should -Be 2
     }
     It 'rechaza aprobadores vacios' {
-        Invoke-Guard 'pre' 'refs/heads/develop' $script:aprobVacio
+        Invoke-Guard 'pre' 'refs/heads/release/v1.2.0' $script:aprobVacio
         $script:code | Should -Be 2
         $script:out | Should -Match 'aprobador3'
     }
     It 'rechaza aprobadores ausentes' {
-        Invoke-Guard 'pre' 'refs/heads/develop' $script:aprobSin
+        Invoke-Guard 'pre' 'refs/heads/release/v1.2.0' $script:aprobSin
         $script:code | Should -Be 2
         $script:out | Should -Match 'aprobador3'
     }
     It 'acepta grupos entre comillas con espacios' {
-        Invoke-Guard 'pre' 'refs/heads/develop' $script:aprobGrupo
+        Invoke-Guard 'pre' 'refs/heads/release/v1.2.0' $script:aprobGrupo
         $script:code | Should -Be 0
     }
     It 'marca yaAplicada cuando el registro dice Cerrada' {
         Mock Get-ReleaseEstado { [pscustomobject]@{ Estado = 'Cerrada'; PasosAplicados = @() } }
-        Invoke-Guard 'pre' 'refs/heads/develop'
+        Invoke-Guard 'pre' 'refs/heads/release/v1.2.0'
         $script:code | Should -Be 0
         $script:out | Should -Match 'variable=yaAplicada;isOutput=true\]true'
     }
     It 'avisa con un warning de que la version ya esta cerrada y el run no toca nada' {
         Mock Get-ReleaseEstado { [pscustomobject]@{ Estado = 'Cerrada'; PasosAplicados = @() } }
-        Invoke-Guard 'pre' 'refs/heads/develop'
+        Invoke-Guard 'pre' 'refs/heads/release/v1.2.0'
         $script:code | Should -Be 0
         $script:out | Should -Match '##vso\[task\.logissue type=warning\]La version v1\.2\.0 ya esta cerrada en pre: el run no toca nada\.'
     }
     It 'no emite el warning de version cerrada si la version no esta cerrada' {
-        Invoke-Guard 'pre' 'refs/heads/develop'
+        Invoke-Guard 'pre' 'refs/heads/release/v1.2.0'
         $script:out | Should -Not -Match 'ya esta cerrada'
     }
     It 'emite version y manifestPath' {
-        Invoke-Guard 'pre' 'refs/heads/develop'
+        Invoke-Guard 'pre' 'refs/heads/release/v1.2.0'
         $script:code | Should -Be 0
         $script:out | Should -Match 'variable=version;isOutput=true\]v1\.2\.0'
         $script:out | Should -Match 'variable=manifestPath;isOutput=true\]'
@@ -112,7 +122,7 @@ Describe 'Invoke-ReleaseGuard' {
         $script:out | Should -Match 'variable=ignorarRegistro;isOutput=true\]false'
     }
     It 'emite resumenRelease escapado en una sola linea' {
-        Invoke-Guard 'pre' 'refs/heads/develop'
+        Invoke-Guard 'pre' 'refs/heads/release/v1.2.0'
         $script:code | Should -Be 0
         $linea = @($script:out -split '\r?\n' | Where-Object { $_ -like '##vso`[task.setvariable variable=resumenRelease;isOutput=true`]*' })
         $linea.Count | Should -Be 1
@@ -120,7 +130,7 @@ Describe 'Invoke-ReleaseGuard' {
         $linea[0] | Should -Match 'aplicar-luna\.ps1 -Environment pre%0A'
     }
     It 'falla en pre si falta cambios.md' {
-        Invoke-Guard 'pre' 'refs/heads/develop' -Root $script:fixturesSinCambios
+        Invoke-Guard 'pre' 'refs/heads/release/v1.2.0' -Root $script:fixturesSinCambios
         $script:code | Should -Be 2
         $script:out | Should -Match 'task\.logissue type=error.*cambios\.md'
         $script:out | Should -Not -Match 'variable=resumenRelease'
@@ -161,7 +171,7 @@ Describe 'Invoke-ReleaseGuard' {
                 return $f
             }
             function Invoke-GuardPermisos([string]$Stub) {
-                $script:out = & $script:guard -Environment pre -SourceBranch refs/heads/develop -RepoRoot $script:fixtures `
+                $script:out = & $script:guard -Environment pre -SourceBranch refs/heads/release/v1.2.0 -RepoRoot $script:fixtures `
                     -SqlServer srbsqltest -AprobadoresPath $script:aprobOk -PermisosScriptPath $Stub 6>&1 | Out-String
                 $script:code = $LASTEXITCODE
             }
@@ -196,12 +206,12 @@ Describe 'Invoke-ReleaseGuard' {
         }
         It 'sin switches pasa SinKudu=False y SoloKudu=False al script de permisos' {
             $global:StubArgs = $null
-            $o = & $script:guard -Environment pre -SourceBranch refs/heads/develop -RepoRoot $script:fixtures -SqlServer srbsqltest -AprobadoresPath $script:aprobOk -PermisosScriptPath $script:stubArgs 6>&1 | Out-String
+            $o = & $script:guard -Environment pre -SourceBranch refs/heads/release/v1.2.0 -RepoRoot $script:fixtures -SqlServer srbsqltest -AprobadoresPath $script:aprobOk -PermisosScriptPath $script:stubArgs 6>&1 | Out-String
             $global:StubArgs | Should -Be 'ARGS sin=False solo=False'
         }
         It '-SinKudu se pasa al script de permisos y se publican las salidas' {
             $global:StubArgs = $null
-            $o = & $script:guard -Environment pre -SourceBranch refs/heads/develop -RepoRoot $script:fixtures -SqlServer srbsqltest -AprobadoresPath $script:aprobOk -PermisosScriptPath $script:stubArgs -SinKudu 6>&1 | Out-String
+            $o = & $script:guard -Environment pre -SourceBranch refs/heads/release/v1.2.0 -RepoRoot $script:fixtures -SqlServer srbsqltest -AprobadoresPath $script:aprobOk -PermisosScriptPath $script:stubArgs -SinKudu 6>&1 | Out-String
             $LASTEXITCODE | Should -Be 0
             $global:StubArgs | Should -Be 'ARGS sin=True solo=False'
             $o | Should -Match 'variable=version;isOutput=true\]v1\.2\.0'
@@ -217,12 +227,12 @@ Describe 'Invoke-ReleaseGuard' {
         It '-SoloKudu sale con 2 si el script de permisos devuelve 2' {
             $f = Join-Path $TestDrive 'permisos-solo-2.ps1'
             [System.IO.File]::WriteAllText($f, 'param([string]$Environment, [string]$SqlServer, [string]$SqlDatabase, [switch]$SinKudu, [switch]$SoloKudu)' + "`n" + 'Write-Host "Kudu x: NODATA"; exit 2')
-            $o = & $script:guard -Environment pre -SourceBranch refs/heads/develop -RepoRoot $script:fixtures -SqlServer srbsqltest -AprobadoresPath $script:aprobOk -PermisosScriptPath $f -SoloKudu 6>&1 | Out-String
+            $o = & $script:guard -Environment pre -SourceBranch refs/heads/release/v1.2.0 -RepoRoot $script:fixtures -SqlServer srbsqltest -AprobadoresPath $script:aprobOk -PermisosScriptPath $f -SoloKudu 6>&1 | Out-String
             $LASTEXITCODE | Should -Be 2
             $o | Should -Match 'logissue type=error\]Kudu x: NODATA'
         }
         It '-SinKudu y -SoloKudu juntos salen con 2' {
-            $o = & $script:guard -Environment pre -SourceBranch refs/heads/develop -RepoRoot $script:fixtures -SqlServer srbsqltest -AprobadoresPath $script:aprobOk -PermisosScriptPath $script:stubArgs -SinKudu -SoloKudu 6>&1 | Out-String
+            $o = & $script:guard -Environment pre -SourceBranch refs/heads/release/v1.2.0 -RepoRoot $script:fixtures -SqlServer srbsqltest -AprobadoresPath $script:aprobOk -PermisosScriptPath $script:stubArgs -SinKudu -SoloKudu 6>&1 | Out-String
             $LASTEXITCODE | Should -Be 2
             $o | Should -Match 'incompatibles'
         }
