@@ -179,6 +179,6 @@ No se ha ensayado el salto por hash de pasos ya aplicados con una versión real 
 
 Una ejecución completa en dev dura unos 40 minutos de máquina; el arranque de agente en `docia-mdp-private` cuesta unos 160-195 s por job.
 
-Pendiente: el primer uso real en PRE es la v1.2.0 (AB#101584), con rama `develop`. Permisos de las service connections en `docs/procedimientos/PERMISOS_SPN_RELEASE.md`.
+Pendiente: el primer uso real en PRE es la v1.2.0 (AB#101584), con rama `release/v1.2.0`. Desde el 2026-11-30 Guard exige en pre la rama `release/<versión del manifiesto>` en lugar de `develop`, para congelar la foto de DEV mientras `develop` avanza. El 80336 (pre sobre `develop` 115b67b8) se canceló en la aprobación 1 por ese cambio, con `Foto` y siguientes saltadas y PRE sin tocar. Permisos de las service connections en `docs/procedimientos/PERMISOS_SPN_RELEASE.md`.
 
 Riesgo abierto: los aprobadores viven en `variables/aprobadores.yml`, es decir, en el repositorio; quien pueda integrar en `develop` o `master` puede cambiarlos. A 2026-11-27 el proyecto no tiene ninguna política de rama activa (`_apis/policy/configurations` devuelve 0): ni revisores mínimos en `develop` ni en `master`. Mientras no la haya, el único control es quién tiene permiso de push. Cambiar la política es una escritura en Azure DevOps fuera de este hito.

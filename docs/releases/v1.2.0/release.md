@@ -96,6 +96,7 @@ Go: <fecha> · <nombre>
 | Pipeline | Entorno | Run | Resultado |
 |---|---|---|---|
 | 832 dryRun (`applyMissingConfig=true`) | pre | 80266 (2026-11-26) | 30 altas previstas |
+| 842 Release | pre | 80336 (2026-11-30, `develop` 115b67b8) | Cancelado en la aprobación 1: se decide lanzar sobre `release/v1.2.0` (foto de DEV). Guard y Build & Test verdes; `Foto` y siguientes saltadas, PRE sin tocar |
 | 807 Migrations-BD | pre | | |
 | 799 completo | pre | | |
 | 807 Migrations-BD | prod | | |
