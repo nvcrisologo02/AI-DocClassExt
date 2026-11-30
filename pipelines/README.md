@@ -80,7 +80,7 @@ Regla: un job se queda en `docia-mdp-private` solo si hace SQL, Key Vault (plano
 | `Guard` | `GuardJob` | privado | SQL (registro y permisos) |
 | `Guard` | `GuardKudu` | alojado | Kudu |
 | `Build` | `BuildJob` | alojado | build del 799 |
-| `Aprobacion` | `Aprobacion1`, `Aprobacion2` | agentless | `ManualValidation@1` |
+| `Aprobacion` | `Aprobacion1`, `Aprobacion2`, `Aprobacion3` | agentless | `ManualValidation@1` |
 | `Foto` | `FotoJob` | privado | SQL (foto de la BD) y tablas del task hub |
 | `Foto` | `FotoCodigoJob` | alojado | Kudu |
 | `FotoFallida` | `FotoFallidaJob` | alojado | solo ARM (ingesta) y ficheros de artefactos |
@@ -107,7 +107,7 @@ Regla: un job se queda en `docia-mdp-private` solo si hace SQL, Key Vault (plano
 |---|---|
 | `Guard` | Solo lectura: rama esperada por entorno, manifiesto, aprobadores, simulación, registro `ReleaseAplicada` y permisos. Emite `version`, `manifestPath`, `yaAplicada` e `ignorarRegistro` (`guard.<variable>` del job `GuardJob`, en el pool privado y con `-SinKudu`). La comprobación de Kudu de las tres apps va en el job `GuardKudu` (agente alojado, `Test-ReleasePermisos.ps1 -SoloKudu`); la stage falla si falla cualquiera de los dos. Si la versión ya está aplicada se saltan todas las demás. |
 | `Build` | Build y tests de la solución (template del 799); en paralelo a la espera de aprobación. |
-| `Aprobacion` | Dos `ManualValidation@1` encadenados (`Aprobacion1`, `Aprobacion2`), aprobadores de `aprobadores.yml`, 7 días de espera, rechazo al agotarse. En prod la segunda recuerda las cuatro puertas de PRE y el Smoke del Test Plan 100069. |
+| `Aprobacion` | Tres `ManualValidation@1` encadenados (`Aprobacion1`, `Aprobacion2`, `Aprobacion3`), cada uno con su aprobador de `aprobadores.yml` y en ese orden: `aprobador1` (responsable del producto), `aprobador2` (grupo `[sareb]\OperacionesIT`) y `aprobador3` (grupo `[AI DocClassExt]\Aprobadores Techedge`, copia mantenida a mano de los miembros de `[Techedge Deploy]\Techedge Deploy Team`, porque un grupo de otro proyecto no puede entrar en Readers); con un grupo aprueba cualquier miembro. Para aprobar hace falta ver el proyecto (Readers) y *Queue builds* en la pipeline 842; los dos grupos lo tienen desde el 2026-11-30. 7 días de espera por aprobación, rechazo al agotarse. En prod la tercera recuerda las cuatro puertas de PRE y el Smoke del Test Plan 100069. |
 | `Foto` | Foto de app settings, ingesta pausada, drenado del task hub (exit 3 = tiempo agotado: se rehabilita la ingesta y falla), copia de las tablas de configuración (`FotoJob`, pool privado) y, después, foto del código de las tres apps (`FotoCodigoJob`, agente alojado). Espera a `Aprobacion` y `Build`. |
 | `FotoFallida` | Solo si falla `Foto`: rehabilita la ingesta y publica el resumen en rojo (`FotoFallidaJob`, agente alojado). |
 | `Migraciones` | `Generate` y `Apply` (templates del 807, sin backfill ni regla de firewall). |
