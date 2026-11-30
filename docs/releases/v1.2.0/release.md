@@ -8,15 +8,30 @@ Commit candidato: `85626406`, HEAD de `develop` tras integrar el hito 2 de la re
 
 - Build/tests sobre `85626406` (2026-11-26): `dotnet build src/backend/DocumentIA.sln` → 0 warnings / 0 errores · Tests unitarios `dotnet test src/backend/DocumentIA.Tests.Unit`: 1678/1678 · Formato `dotnet format --verify-no-changes`: limpio · Tests Python del diff (`python -m unittest scripts.database.tests.test_diff_config_exports`): 11/11 OK.
 - E2E DEV: smoke sobre DEV con el candidato previo `bc41f289`: run 1076980 del Test Plan 100069 (5 Passed, 3 N/A) y runner `20261126-100941/101546` (9/9). Sin cambios en `src/` entre `bc41f289` y `85626406` (`git diff --stat bc41f289..85626406 -- src/` vacío), por lo que el resultado vale para el candidato. Evidencia: `evidencias/testplan-100069-smoke-dev-2026-11-26.txt`.
+- Build y tests del commit que se despliega en PRE: los hace la stage Build de la 842 en el run de la ventana (pendiente).
 - E2E PRE: smoke pendiente (Fase 2) · E2E PRO: smoke pendiente.
 - Ensayo en seco del pipeline 832 `pre` con `applyMissingConfig=true`: run 80266 (2026-11-26), 30 altas previstas. Evidencia: `evidencias/832-run-80266-dryrun-pre.txt`.
 - DEV en modo híbrido desde 2026-11-26 12:57:42Z (script 07, copia `ModeloConfigs__bak_20261126_125742`); el script 08 de luna se repitió en DEV el mismo día para las 4 tipologías de AB#101564. Evidencia: `evidencias/dev-hibrido-2026-11-26.txt`.
+
+## Qué cambia, en lenguaje de negocio
+
+Lista para quien aprueba y para negocio, sacada de `git log v1.1.1..develop` (236 commits, 50 work items) con el estado de cada work item leído de Azure DevOps el 2026-11-30. Resumen corto para las aprobaciones de la pipeline Release: [`releases/v1.2.0/cambios.md`](../../../releases/v1.2.0/cambios.md).
+
+1. **Nuevo modelo de lenguaje para clasificar, resumir y extraer: gpt-5.6-luna.** Sustituye a gpt-4o-mini en PRE y PRO, antes de la retirada de los modelos actuales (gpt-4.1-mini el 2027-04-14). En DEV desde el 2026-11-20 (ADR-004). Incluye Tdn1 por familia y umbral de confianza en la clasificación libre, y caché del prompt para abaratar cada llamada. AB#99939 Done; AB#99934 Committed (PBI de la migración, sigue abierto hasta PRO); Tasks AB#99938, AB#101370 a AB#101374, AB#101411 a AB#101414, AB#101428, AB#101433, AB#101435 y AB#101438, Done.
+2. **Segunda opinión por similitud (clasificador por embeddings v5) en modo híbrido.** Un modelo entrenado con el corpus del share (lotes 1 a 4) se combina con el de lenguaje (ADR-006). Corrige además los errores con textos muy largos. AB#101564, AB#101405, AB#101313, AB#100780, AB#101418, AB#101421 y AB#101245, Done; AB#100779 Committed.
+3. **Más tipos de documento.** 19 tipologías nuevas de solo clasificación y alta en PRE y PRO de la configuración que falta frente a DEV, por clave natural (24 tipologías y los Tdn2 CERJ-71 y LIPR-13; ADR-005). AB#101074 y AB#101075, Committed (se cierran con esta release).
+4. **Conexión segura con el gestor documental (GDC).** DocumentIA comprueba el certificado del GDC contra la CA corporativa de SAREB en lugar de aceptarlo sin validar. AB#101553 Done.
+5. **Admin con la identidad corporativa de SAREB.** Colores, logo, gráficos y tablas según el manual; cuadro de costes en el menú y filtro «mes en curso». AB#101124 Done (Tasks AB#101125 a AB#101128).
+6. **Configuración más limpia.** Se retiran 27 app settings y 4 secretos heredados sin efecto. No cambia el comportamiento. AB#101450 y AB#101452, Done; AB#101451 In Progress (decisiones pendientes que no bloquean la release).
+7. **Despliegue con la pipeline Release (842).** Un botón por entorno, tres aprobaciones, foto previa y vuelta atrás automática si algo falla (ADR-007 y ADR-008). AB#101582 y AB#101583, Done; AB#101581 Committed (se cierra con el hito 3, AB#101584).
+
+Fuera de esta release, aunque aparezcan en los commits: el Bug AB#101437 (New: fallo de persistencia al procesar a la vez el mismo documento) solo está documentado, no corregido. Los repasos documentales (AB#101172 y AB#101446 a AB#101449, Done) y las mediciones de v1.1.0 y v1.1.1 (AB#100930, AB#100983 y AB#100988, Done) tampoco cambian el comportamiento. AB#100252 (Task Done) cambia el orquestador internamente sin efecto visible.
 
 ## Contenido de la release
 
 Las tres listas de la Fase 0 del runbook (0.5 y 0.6).
 
-Orden de la ventana de PRE (decisión del usuario, 2026-11-26): 832 `pre` con `applyMissingConfig=false` → pausar ingesta → 799 → `aplicar-luna.ps1` → reinicio → copia de artefactos v5 → 07 → 832 con `applyMissingConfig`. Detalle en `GUIA_OPERADOR_PRE.md`.
+Desde el hito 3 (AB#101584) la ventana de PRE se hace con la pipeline Release (842) y `targetEnvironment=pre` sobre `develop`; pasos del lanzamiento en [RELEASE_MANAGEMENT.md, 2.0](../../procedimientos/RELEASE_MANAGEMENT.md#20-camino-principal-pipeline-release-842). El orden manual decidido el 2026-11-26 (832 `pre` con `applyMissingConfig=false` → pausar ingesta → 799 → `aplicar-luna.ps1` → reinicio → copia de artefactos v5 → 07 → 832 con `applyMissingConfig`) queda como respaldo en `GUIA_OPERADOR_PRE.md`.
 
 ### Migraciones y scripts fuera de EF
 - Migraciones EF: `20261126190743_ReleaseAplicada` (aditiva: solo crea la tabla `dbo.ReleaseAplicada` y su índice; no toca datos ni tablas existentes).
@@ -38,7 +53,7 @@ Orden de la ventana de PRE (decisión del usuario, 2026-11-26): 832 `pre` con `a
 
 ## Diff frente a v1.1.1
 
-186 commits (`git log v1.1.1..85626406 --oneline`), agrupados por AB# (n = commits que lo citan).
+186 commits (`git log v1.1.1..85626406 --oneline`), agrupados por AB# (n = commits que lo citan). Desde `85626406` hasta `develop` (2026-11-30) entran además los hitos 1 y 2 de la pipeline Release: AB#101581 (2), AB#101582 (3), AB#101583 (40) y más commits de AB#101570; en `src/` solo entran la entidad y la migración aditiva de `dbo.ReleaseAplicada` y tests unitarios (`git diff --stat 85626406..develop -- src/`, 8 ficheros). El commit que se despliega es el HEAD de `develop` en el run de la 842 y se anota en la cabecera al lanzarlo.
 
 ### PBIs
 - AB#99939 (18) cutover de gpt-5.6-luna en DEV, ADR-004; menores AB#101438 (5) y Bug AB#101437.
