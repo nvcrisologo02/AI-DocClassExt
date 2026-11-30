@@ -70,6 +70,12 @@ Describe 'New-ReleaseResumenAprobacion' {
         { & $script:sut -Environment prod -RepoRoot $script:sinCambios } | Should -Throw '*cambios.md*'
     }
 
+    It 'pre con cambios.md sin vinetas validas lanza excepcion' {
+        $root = New-Fixtures 'sin-vinetas'
+        New-TestFile $root 'releases/v1.2.0/cambios.md' "# Solo titulo`n`n* asterisco`n-sin espacio`n"
+        { & $script:sut -Environment pre -RepoRoot $root } | Should -Throw '*cambios.md*'
+    }
+
     It 'dev sin cambios.md dice sin resumen de cambios' {
         $t = Invoke-Sut $script:sinCambios 'dev'
         $t | Should -Match '(?m)^Que se despliega \(_ensayo a dev\):$'

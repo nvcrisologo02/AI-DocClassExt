@@ -50,6 +50,9 @@ elseif ($Environment -ne 'dev') {
     throw "Falta '$cambiosPath': en $Environment la release necesita cambios.md con el resumen de cambios para las aprobaciones."
 }
 $sinCambios = ($vinetas.Count -eq 0)
+if ($sinCambios -and $Environment -ne 'dev') {
+    throw "'$cambiosPath' no tiene vinetas ('- ' al principio de linea): en $Environment las aprobaciones necesitan el resumen de cambios."
+}
 if ($sinCambios) { $vinetas = @('- sin resumen de cambios') }
 
 # Pasos del manifiesto del entorno.
