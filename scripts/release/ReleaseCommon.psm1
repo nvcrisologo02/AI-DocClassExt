@@ -388,6 +388,32 @@ function Get-ReleaseKuduToken {
     return $token
 }
 
+function Start-ReleaseKuduDespertar {
+    <#
+    .SYNOPSIS
+        Lanza en segundo plano y en paralelo un GET a /api/settings del scm de cada app, sin esperarlo.
+    .DESCRIPTION
+        El scm (Kudu) es un proceso aparte del sitio y se duerme sin uso aunque alwaysOn este activo; el
+        primer GET tras un rato parado tarda mas de 60 s. Lanzar a la vez las tres peticiones hace que
+        arranquen en paralelo mientras Test-ReleasePermisos comprueba una tras otra. No devuelve nada ni
+        escribe el token; los errores se ignoran (la comprobacion real es la de Test-ReleasePermisos).
+        Sin token no hace nada.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string[]]$App,
+        [string]$Token
+    )
+    if ([string]::IsNullOrEmpty($Token)) { return }
+    $null = $App | ForEach-Object -AsJob -ThrottleLimit 8 -Parallel {
+        try {
+            $null = Invoke-WebRequest -UseBasicParsing -Method Get -TimeoutSec 180 -SkipHttpErrorCheck `
+                -Uri "https://$_.scm.azurewebsites.net/api/settings" -Headers @{ Authorization = "Bearer $($using:Token)" }
+        }
+        catch { }
+    }
+}
+
 function Get-ReleaseAzUltimoExitCode {
     <#
     .SYNOPSIS
@@ -401,4 +427,5 @@ function Get-ReleaseAzUltimoExitCode {
 
 Export-ModuleMember -Function ConvertTo-ReleaseArgumentList, Get-ReleaseContentHash, New-EmbeddingsSql,
     Get-ReleaseBranchEsperada, ConvertTo-EnvironmentAlias, Get-DryRunSwitchName, Invoke-ReleaseSql,
-    Invoke-ReleaseSqlTransaccion, New-ReleaseRestoreSql, Invoke-ReleaseAz, ConvertTo-ReleaseAzArgumento, Get-ReleaseAzUltimoExitCode, Get-ReleaseKuduToken
+    Invoke-ReleaseSqlTransaccion, New-ReleaseRestoreSql, Invoke-ReleaseAz, ConvertTo-ReleaseAzArgumento, Get-ReleaseAzUltimoExitCode, Get-ReleaseKuduToken,
+    Start-ReleaseKuduDespertar

@@ -7,7 +7,9 @@
     (Key Vault, storage de documentos de destino y de origen de la copia, claves de la cuenta del task hub,
     claves y estado de la Function App) mas dos comprobaciones nuevas: Kudu alcanzable (GET
     https://<app>.scm.azurewebsites.net/api/settings con Bearer del token de ARM de la cuenta
-    activa de az, las tres apps, con un reintento tras 15 s si falla el primer intento de 60 s; la autenticacion basica de SCM esta deshabilitada y no se
+    activa de az, las tres apps; antes las despierta en paralelo con Start-ReleaseKuduDespertar y, ante un fallo transitorio
+    (timeout o red, 408, 429, 5xx), reintenta hasta 4 intentos de 60 s con 20 s de pausa porque el scm arranca
+    en frio en mas de 60 s; un 401, 403 o 404 falla sin reintentar; la autenticacion basica de SCM esta deshabilitada y no se
     reactiva, por eso ya no se leen credenciales de publicacion) y acceso SQL (SELECT 1).
 
     Nunca imprime secretos: el token de Entra solo se usa en la cabecera Authorization de la peticion a
@@ -96,21 +98,28 @@ function Test-KuduAlcanzable([string]$App) {
         Write-Host "Kudu ${App}: sin token de Entra"
         return $false
     }
-    # Hasta dos intentos (60 s de tiempo maximo cada uno, 15 s de pausa): un timeout transitorio del
-    # scm no debe dejar un rojo sin causa real. Solo se escribe el mensaje del ultimo intento.
+    # El scm arranca en frio en mas de 60 s tras un rato sin uso (runs 80307, 80311 y 80321): hasta 4
+    # intentos de 60 s con 20 s de pausa (unos 5 min como maximo) mientras el fallo sea transitorio
+    # (timeout o red, 408, 429, 5xx). Un 401, 403 o 404 es un fallo real y sale al primer intento.
+    # Solo se escribe el mensaje del ultimo intento.
+    $maxIntentos = 4
     $mensaje = ''
-    for ($intento = 1; $intento -le 2; $intento++) {
+    for ($intento = 1; $intento -le $maxIntentos; $intento++) {
+        $transitorio = $true
         try {
             $resp = Invoke-WebRequest -UseBasicParsing -Method Get -TimeoutSec 60 -SkipHttpErrorCheck -Uri "https://$App.scm.azurewebsites.net/api/settings" -Headers @{ Authorization = "Bearer $($script:TokenKudu)" }
-            if ([int]$resp.StatusCode -eq 200) { return $true }
-            $mensaje = "Kudu ${App}: HTTP $([int]$resp.StatusCode)"
+            $estado = [int]$resp.StatusCode
+            if ($estado -eq 200) { return $true }
+            $mensaje = "Kudu ${App}: HTTP $estado"
+            $transitorio = ($estado -eq 408 -or $estado -eq 429 -or $estado -ge 500)
         }
         catch {
             $m = [string]$_.Exception.Message
             if ($m.Length -gt 200) { $m = $m.Substring(0, 200) }
             $mensaje = "Kudu ${App}: $m"
         }
-        if ($intento -lt 2) { Start-Sleep -Seconds 15 }
+        if (-not $transitorio) { break }
+        if ($intento -lt $maxIntentos) { Start-Sleep -Seconds 20 }
     }
     Write-Host $mensaje
     return $false
@@ -148,8 +157,10 @@ if (-not $SoloKudu) {
         Add-Fallo "$SqlServer/$SqlDatabase" 'acceso SQL (db_datareader y db_datawriter)' 'apartado 1 (grant-pipeline-sql-user.sql)'
     }
 }
-# Kudu alcanzable con token de Entra (las tres apps).
+# Kudu alcanzable con token de Entra (las tres apps), despertandolas antes en paralelo.
 if (-not $SinKudu) {
+    $script:TokenKudu = Get-ReleaseKuduToken
+    Start-ReleaseKuduDespertar -App @($r.func, $r.admin, $r.resolver) -Token $script:TokenKudu
     foreach ($par in @(@($r.func), @($r.admin), @($r.resolver))) {
         if (-not (Test-KuduAlcanzable -App $par[0])) {
             Add-Fallo $par[0] 'Kudu alcanzable con token de Entra (Contributor sobre el RG)' $sec

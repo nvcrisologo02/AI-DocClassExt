@@ -19,11 +19,12 @@ Describe 'Test-ReleasePermisos' {
         Mock Invoke-ReleaseSql { 1 }
         Mock Get-ReleaseKuduToken { 'TOKEN-KUDU-XYZ' }
         Mock Start-Sleep { }
+        Mock Start-ReleaseKuduDespertar { }
         $global:T3Intentos = 0
     }
     AfterAll { Remove-Variable -Name T3Intentos -Scope Global -ErrorAction SilentlyContinue }
 
-    It 'Kudu reintenta una vez tras 15 s: un fallo transitorio seguido de un 200 es correcto' {
+    It 'Kudu reintenta tras 20 s: un fallo transitorio seguido de un 200 es correcto' {
         $global:T3Intentos = 0
         Mock Invoke-WebRequest {
             $global:T3Intentos++
@@ -32,16 +33,44 @@ Describe 'Test-ReleasePermisos' {
         }
         $out = & $script:permisos -Environment dev -SqlServer srbsqldevdocai -SoloKudu 6>&1 | Out-String
         $LASTEXITCODE | Should -Be 0
-        Should -Invoke Start-Sleep -Times 1 -Exactly -ParameterFilter { $Seconds -eq 15 }
+        Should -Invoke Start-Sleep -Times 1 -Exactly -ParameterFilter { $Seconds -eq 20 }
         $out | Should -Not -Match 'Kudu srbappdevdocai'
     }
 
-    It 'Kudu con fallo persistente hace dos intentos por app y falla con el mensaje del ultimo' {
+    It 'Kudu con fallo transitorio persistente hace cuatro intentos por app y falla con el mensaje del ultimo' {
         Mock Invoke-WebRequest { [pscustomobject]@{ StatusCode = 503 } }
         $out = & $script:permisos -Environment dev -SqlServer srbsqldevdocai -SoloKudu 6>&1 | Out-String
         $LASTEXITCODE | Should -Be 2
-        Should -Invoke Invoke-WebRequest -Times 6 -Exactly
+        Should -Invoke Invoke-WebRequest -Times 12 -Exactly
+        Should -Invoke Start-Sleep -Times 9 -Exactly -ParameterFilter { $Seconds -eq 20 }
         $out | Should -Match 'Kudu srbappdevdocai: HTTP 503'
+    }
+
+    It 'Kudu arranca en frio: tres timeouts seguidos de un 200 es correcto' {
+        $global:T3Intentos = 0
+        Mock Invoke-WebRequest {
+            $global:T3Intentos++
+            if ($global:T3Intentos -le 3) { throw 'The request was canceled due to the configured HttpClient.Timeout of 60 seconds elapsing.' }
+            [pscustomobject]@{ StatusCode = 200 }
+        }
+        $null = & $script:permisos -Environment dev -SqlServer srbsqldevdocai -SoloKudu 6>&1
+        $LASTEXITCODE | Should -Be 0
+    }
+
+    It 'Kudu con 401 o 403 falla al primer intento, sin reintentar' {
+        Mock Invoke-WebRequest { [pscustomobject]@{ StatusCode = 403 } }
+        $out = & $script:permisos -Environment dev -SqlServer srbsqldevdocai -SoloKudu 6>&1 | Out-String
+        $LASTEXITCODE | Should -Be 2
+        Should -Invoke Invoke-WebRequest -Times 3 -Exactly
+        Should -Not -Invoke Start-Sleep
+        $out | Should -Match 'Kudu srbwebadmindevdocai: HTTP 403'
+    }
+
+    It 'despierta el scm de las tres apps antes de comprobarlas' {
+        $null = & $script:permisos -Environment dev -SqlServer srbsqldevdocai -SoloKudu 6>&1
+        Should -Invoke Start-ReleaseKuduDespertar -Times 1 -Exactly -ParameterFilter {
+            ($App -join ',') -eq 'srbappdevdocai,srbwebadmindevdocai,srbwebpluginassetresolverdev' -and $Token -ceq 'TOKEN-KUDU-XYZ'
+        }
     }
 
     It 'falla con exit 2 y nombra el recurso cuando una lectura falla' {
@@ -123,6 +152,7 @@ Describe 'Test-ReleasePermisos' {
             $LASTEXITCODE | Should -Be 0
             Should -Not -Invoke Invoke-WebRequest
             Should -Not -Invoke Get-ReleaseKuduToken
+            Should -Not -Invoke Start-ReleaseKuduDespertar
             Should -Invoke Invoke-ReleaseAz -ParameterFilter { $Arguments -contains 'keyvault' }
             Should -Invoke Invoke-ReleaseSql -Times 1 -Exactly
         }

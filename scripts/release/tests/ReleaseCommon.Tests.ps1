@@ -160,6 +160,23 @@ Describe 'ConvertTo-ReleaseAzArgumento' {
     }
 }
 
+Describe 'Start-ReleaseKuduDespertar' {
+    It 'sin token no lanza nada' {
+        $antes = @(Get-Job).Count
+        Start-ReleaseKuduDespertar -App 'a', 'b' -Token '' | Should -BeNullOrEmpty
+        @(Get-Job).Count | Should -Be $antes
+    }
+
+    It 'con token vuelve enseguida sin esperar a las peticiones ni devolver nada' {
+        $antes = @(Get-Job).Count
+        $t = [System.Diagnostics.Stopwatch]::StartNew()
+        Start-ReleaseKuduDespertar -App 'despertar-1.invalid', 'despertar-2.invalid' -Token 'TOKEN-FALSO' | Should -BeNullOrEmpty
+        $t.Elapsed.TotalSeconds | Should -BeLessThan 5
+        @(Get-Job).Count | Should -Be ($antes + 1)
+        Get-Job | Select-Object -Last 1 | Wait-Job -Timeout 60 | Remove-Job -Force
+    }
+}
+
 Describe 'Get-ReleaseKuduToken' {
     BeforeEach { $script:tfPrev = $env:TF_BUILD }
     AfterEach {
