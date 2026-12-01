@@ -281,13 +281,23 @@ stages:
         approvers: '$(aprobador1)'
         allowApproversToApproveTheirOwnRuns: true
         onTimeout: reject
-        instructions: |
-          Release de DocumentIA a ${{ parameters.targetEnvironment }} (aprobacion 1 de 3).
-          Version: $(releaseTag)
-          Commit: $(Build.SourceVersion)
-          Rama: $(Build.SourceBranch)
-          Aprobar significa que el run despliega este commit, no el que haya en la rama al aprobar.
-          $(resumenRelease)
+        ${{ if eq(parameters.targetEnvironment, 'prod') }}:
+          instructions: |
+            Release de DocumentIA a ${{ parameters.targetEnvironment }} (aprobacion 1 de 3).
+            Version: $(releaseTag)
+            Commit: $(Build.SourceVersion)
+            Rama: $(Build.SourceBranch)
+            Aprobar significa que el run despliega este commit, no el que haya en la rama al aprobar.
+            $(resumenRelease)
+            Confirma que las cuatro puertas de PRE estan en PASS y el Smoke publicado en el Test Plan 100069 (RELEASE_MANAGEMENT 2.5).
+        ${{ else }}:
+          instructions: |
+            Release de DocumentIA a ${{ parameters.targetEnvironment }} (aprobacion 1 de 3).
+            Version: $(releaseTag)
+            Commit: $(Build.SourceVersion)
+            Rama: $(Build.SourceBranch)
+            Aprobar significa que el run despliega este commit, no el que haya en la rama al aprobar.
+            $(resumenRelease)
   - job: Aprobacion2
     displayName: Segunda aprobacion
     dependsOn: Aprobacion1
@@ -329,25 +339,14 @@ stages:
         approvers: '$(aprobador3)'
         allowApproversToApproveTheirOwnRuns: true
         onTimeout: reject
-        ${{ if eq(parameters.targetEnvironment, 'prod') }}:
-          instructions: |
-            Release de DocumentIA a ${{ parameters.targetEnvironment }} (aprobacion 3 de 3).
-            Version: $(releaseTag)
-            Commit: $(Build.SourceVersion)
-            Rama: $(Build.SourceBranch)
-            Aprobar significa que el run despliega este commit, no el que haya en la rama al aprobar.
-            $(resumenRelease)
-            Confirma que las cuatro puertas de PRE estan en PASS y el Smoke publicado en el Test Plan 100069 (RELEASE_MANAGEMENT 2.5).
-            Aprobar NO lanza la release: queda pendiente de la fase Ejecutar, que lanza Techedge dentro de la ventana.
-        ${{ else }}:
-          instructions: |
-            Release de DocumentIA a ${{ parameters.targetEnvironment }} (aprobacion 3 de 3).
-            Version: $(releaseTag)
-            Commit: $(Build.SourceVersion)
-            Rama: $(Build.SourceBranch)
-            Aprobar significa que el run despliega este commit, no el que haya en la rama al aprobar.
-            $(resumenRelease)
-            Aprobar NO lanza la release: queda pendiente de la fase Ejecutar, que lanza Techedge dentro de la ventana.
+        instructions: |
+          Release de DocumentIA a ${{ parameters.targetEnvironment }} (aprobacion 3 de 3).
+          Version: $(releaseTag)
+          Commit: $(Build.SourceVersion)
+          Rama: $(Build.SourceBranch)
+          Aprobar significa que el run despliega este commit, no el que haya en la rama al aprobar.
+          $(resumenRelease)
+          Aprobar NO lanza la release: queda pendiente de la fase Ejecutar, que lanza Techedge dentro de la ventana.
 
 # ------------------------------------------------------------------------------------------------
 # 3b. Ejecutar (2026-12-01, AB#101584): la release ya aprobada espera aqui a que el ejecutor
