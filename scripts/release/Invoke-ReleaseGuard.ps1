@@ -6,7 +6,7 @@
     Comprobaciones, en orden: pwsh >= 7 y az presentes; manifiesto valido (Get-ReleaseManifest.ps1);
     rama esperada por entorno (Get-ReleaseBranchEsperada: pre exige release/<version del manifiesto>, prod master
     y dev admite cualquiera);
-    aprobadores.yml con aprobador1, aprobador2 y aprobador3 no vacios; SimularFalloEn vacio salvo en dev; estado del
+    aprobadores.yml con aprobador1, aprobador2, aprobador3 y ejecutor (fase Ejecutar) no vacios; SimularFalloEn vacio salvo en dev; estado del
     registro ReleaseAplicada (Cerrada => yaAplicada=true, el resto de stages se saltan); permisos
     (Test-ReleasePermisos.ps1, salvo -SinPermisos, que solo usan los tests); resumen para las
     aprobaciones (New-ReleaseResumenAprobacion.ps1: falla en pre y prod sin releases/<version>/cambios.md).
@@ -16,8 +16,9 @@
     ignorarRegistro (true solo para la version _ensayo) y resumenRelease (texto de varias lineas escapado
     con ConvertTo-ReleaseValorVso, en UTF-8) y termina con 0.
 
-    aprobadores.yml se lee con una expresion regular, sin libreria YAML. Formato esperado, por cada N:
-        - name: aprobadorN
+    aprobadores.yml se lee con una expresion regular, sin libreria YAML. Formato esperado, por cada nombre
+    (aprobador1, aprobador2, aprobador3 y ejecutor):
+        - name: <nombre>
           value: <correo> o '[<proyecto u organizacion>]\<grupo>' (entre comillas: lleva corchetes)
 
 .PARAMETER Environment
@@ -156,10 +157,10 @@ if (-not (Test-Path -LiteralPath $AprobadoresPath -PathType Leaf)) {
 }
 else {
     $yml = [System.IO.File]::ReadAllText($AprobadoresPath)
-    foreach ($n in 1, 2, 3) {
-        $mt = [regex]::Match($yml, "-\s*name:\s*aprobador$n\s*\r?\n\s*value:[ \t]*([^\r\n]*)")
+    foreach ($nombre in 'aprobador1', 'aprobador2', 'aprobador3', 'ejecutor') {
+        $mt = [regex]::Match($yml, "-\s*name:\s*$nombre\s*\r?\n\s*value:[ \t]*([^\r\n]*)")
         $valor = if ($mt.Success) { $mt.Groups[1].Value.Trim().Trim("'", '"').Trim() } else { '' }
-        if ([string]::IsNullOrWhiteSpace($valor)) { Add-Fallo "aprobador$n vacio o ausente en aprobadores.yml." }
+        if ([string]::IsNullOrWhiteSpace($valor)) { Add-Fallo "$nombre vacio o ausente en aprobadores.yml." }
     }
 }
 

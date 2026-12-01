@@ -40,7 +40,12 @@ BeforeAll {
     $script:aprobVacio = Join-Path $TestDrive 'aprobadores-vacio.yml'
     $script:aprobSin = Join-Path $TestDrive 'aprobadores-sin.yml'
     $script:aprobGrupo = Join-Path $TestDrive 'aprobadores-grupo.yml'
-    $yml = "variables:`n  - name: aprobador1`n    value: a@sareb.es`n  - name: aprobador2`n    value: '[sareb]\Grupo'`n  - name: aprobador3`n    value: {0}`n"
+    $script:aprobSinEjecutor = Join-Path $TestDrive 'aprobadores-sin-ejecutor.yml'
+    $script:aprobEjecutorVacio = Join-Path $TestDrive 'aprobadores-ejecutor-vacio.yml'
+    $ymlTres = "variables:`n  - name: aprobador1`n    value: a@sareb.es`n  - name: aprobador2`n    value: '[sareb]\Grupo'`n  - name: aprobador3`n    value: {0}`n"
+    $yml = $ymlTres + "  - name: ejecutor`n    value: d@sareb.es`n"
+    [System.IO.File]::WriteAllText($script:aprobSinEjecutor, ($ymlTres -f 'c@sareb.es'))
+    [System.IO.File]::WriteAllText($script:aprobEjecutorVacio, (($ymlTres -f 'c@sareb.es') + "  - name: ejecutor`n    value: ''`n"))
     [System.IO.File]::WriteAllText($script:aprobOk, ($yml -f 'c@sareb.es'))
     [System.IO.File]::WriteAllText($script:aprobVacio, ($yml -f "''"))
     [System.IO.File]::WriteAllText($script:aprobGrupo, ($yml -f "'[Otro Proyecto]\Equipo Con Espacios'"))
@@ -92,6 +97,16 @@ Describe 'Invoke-ReleaseGuard' {
         Invoke-Guard 'pre' 'refs/heads/release/v1.2.0' $script:aprobSin
         $script:code | Should -Be 2
         $script:out | Should -Match 'aprobador3'
+    }
+    It 'rechaza ejecutor ausente' {
+        Invoke-Guard 'pre' 'refs/heads/release/v1.2.0' $script:aprobSinEjecutor
+        $script:code | Should -Be 2
+        $script:out | Should -Match 'ejecutor vacio o ausente'
+    }
+    It 'rechaza ejecutor vacio' {
+        Invoke-Guard 'pre' 'refs/heads/release/v1.2.0' $script:aprobEjecutorVacio
+        $script:code | Should -Be 2
+        $script:out | Should -Match 'ejecutor vacio o ausente'
     }
     It 'acepta grupos entre comillas con espacios' {
         Invoke-Guard 'pre' 'refs/heads/release/v1.2.0' $script:aprobGrupo
