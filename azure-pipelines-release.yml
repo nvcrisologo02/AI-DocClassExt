@@ -3,14 +3,15 @@ name: Release-$(Date:yyyyMMdd)$(Rev:.r)
 # Pipeline Release de un boton (AB#101583, hito 2; spec 2026-11-26-pipeline-release-un-boton-design.md y
 # su enmienda del 2026-11-27, ADR-007 y ADR-008). Una ejecucion = una release de un entorno:
 #
-#   Guard -> (Build y Aprobacion en paralelo) -> Foto -> Migraciones -> IA -> Codigo -> Configuracion
+#   Guard -> (Build y Aprobacion en paralelo) -> Ejecutar -> Foto -> Migraciones -> IA -> Codigo -> Configuracion
 #         -> Altas (solo pre y prod) -> Verificacion -> Fin
 #   VueltaAtras: solo si falla alguna stage de Migraciones a Verificacion habiendo pasado Foto.
 #   FotoFallida: solo si falla Foto; rehabilita la ingesta.
 #
 # Reglas de composicion:
 #   - Ninguna stage usa environments de Azure DevOps ni jobs de tipo deployment (ADR-008). Las tres aprobaciones son los jobs
-#     ManualValidation@1 de la stage Aprobacion (agentless).
+#     ManualValidation@1 de la stage Aprobacion (agentless); la stage Ejecutar es otra ManualValidation@1 con la que
+#     el ejecutor lanza la release ya aprobada dentro de la ventana.
 #   - Los bloques de trabajo son los step templates de pipelines/templates/steps/ (los mismos que
 #     componen el 799, 807 y 832); la logica propia de la release esta en scripts/release/.
 #   - La version de la release la lee Guard del manifiesto (releases/CURRENT; en dev, releases/_ensayo) y
@@ -25,7 +26,7 @@ name: Release-$(Date:yyyyMMdd)$(Rev:.r)
 #     resultado del ultimo job de la stage (stageDependencies.<Stage>.<Job>.result) en variables de job.
 #   - Evidencias: cada stage deja ficheros en $(Build.ArtifactStagingDirectory)/evidencias y los publica
 #     como evidencias-<stage>. Fin y VueltaAtras los reunen en release-<env>-<build> junto a resumen.md.
-#   - Nada se despliega ni se escribe en un entorno hasta que las tres aprobaciones se conceden.
+#   - Nada se despliega ni se escribe en un entorno hasta que las tres aprobaciones y Ejecutar se conceden.
 
 trigger: none
 pr: none
@@ -63,7 +64,7 @@ variables:
   - template: infra/ai/pipeline-variables.yml
     parameters:
       targetEnvironment: ${{ parameters.targetEnvironment }}
-  # aprobador1, aprobador2 y aprobador3 de la stage Aprobacion.
+  # aprobador1, aprobador2 y aprobador3 de la stage Aprobacion y ejecutor de la stage Ejecutar.
   - template: pipelines/templates/variables/aprobadores.yml
 
   # Constantes del 799 (azure-pipelines.yml), sin cambiar valores.
@@ -280,13 +281,23 @@ stages:
         approvers: '$(aprobador1)'
         allowApproversToApproveTheirOwnRuns: true
         onTimeout: reject
-        instructions: |
-          Release de DocumentIA a ${{ parameters.targetEnvironment }} (aprobacion 1 de 3).
-          Version: $(releaseTag)
-          Commit: $(Build.SourceVersion)
-          Rama: $(Build.SourceBranch)
-          Aprobar significa que el run despliega este commit, no el que haya en la rama al aprobar.
-          $(resumenRelease)
+        ${{ if eq(parameters.targetEnvironment, 'prod') }}:
+          instructions: |
+            Release de DocumentIA a ${{ parameters.targetEnvironment }} (aprobacion 1 de 3).
+            Version: $(releaseTag)
+            Commit: $(Build.SourceVersion)
+            Rama: $(Build.SourceBranch)
+            Aprobar significa que el run despliega este commit, no el que haya en la rama al aprobar.
+            $(resumenRelease)
+            Confirma que las cuatro puertas de PRE estan en PASS y el Smoke publicado en el Test Plan 100069 (RELEASE_MANAGEMENT 2.5).
+        ${{ else }}:
+          instructions: |
+            Release de DocumentIA a ${{ parameters.targetEnvironment }} (aprobacion 1 de 3).
+            Version: $(releaseTag)
+            Commit: $(Build.SourceVersion)
+            Rama: $(Build.SourceBranch)
+            Aprobar significa que el run despliega este commit, no el que haya en la rama al aprobar.
+            $(resumenRelease)
   - job: Aprobacion2
     displayName: Segunda aprobacion
     dependsOn: Aprobacion1
@@ -328,23 +339,51 @@ stages:
         approvers: '$(aprobador3)'
         allowApproversToApproveTheirOwnRuns: true
         onTimeout: reject
-        ${{ if eq(parameters.targetEnvironment, 'prod') }}:
-          instructions: |
-            Release de DocumentIA a ${{ parameters.targetEnvironment }} (aprobacion 3 de 3).
-            Version: $(releaseTag)
-            Commit: $(Build.SourceVersion)
-            Rama: $(Build.SourceBranch)
-            Aprobar significa que el run despliega este commit, no el que haya en la rama al aprobar.
-            $(resumenRelease)
-            Confirma que las cuatro puertas de PRE estan en PASS y el Smoke publicado en el Test Plan 100069 (RELEASE_MANAGEMENT 2.5).
-        ${{ else }}:
-          instructions: |
-            Release de DocumentIA a ${{ parameters.targetEnvironment }} (aprobacion 3 de 3).
-            Version: $(releaseTag)
-            Commit: $(Build.SourceVersion)
-            Rama: $(Build.SourceBranch)
-            Aprobar significa que el run despliega este commit, no el que haya en la rama al aprobar.
-            $(resumenRelease)
+        instructions: |
+          Release de DocumentIA a ${{ parameters.targetEnvironment }} (aprobacion 3 de 3).
+          Version: $(releaseTag)
+          Commit: $(Build.SourceVersion)
+          Rama: $(Build.SourceBranch)
+          Aprobar significa que el run despliega este commit, no el que haya en la rama al aprobar.
+          $(resumenRelease)
+          Aprobar NO lanza la release: queda pendiente de la fase Ejecutar, que lanza Techedge dentro de la ventana.
+
+# ------------------------------------------------------------------------------------------------
+# 3b. Ejecutar (2026-12-01, AB#101584): la release ya aprobada espera aqui a que el ejecutor
+#     (aprobadores.yml) la lance dentro de la ventana. No es otra aprobacion: hasta concederla no se
+#     toca el entorno. Rechazo o tiempo agotado: el run acaba en rojo sin haber tocado nada.
+# ------------------------------------------------------------------------------------------------
+- stage: Ejecutar
+  displayName: Ejecutar
+  # Tambien espera a Build: con el build en rojo no se pide Ejecutar, y al concederlo Foto arranca sin esperas.
+  dependsOn:
+    - Guard
+    - Build
+    - Aprobacion
+  condition: and(succeeded(), eq(dependencies.Guard.outputs['GuardJob.guard.yaAplicada'], 'false'))
+  jobs:
+  - job: Ejecutar
+    displayName: Ejecutar release
+    pool: server
+    timeoutInMinutes: 10200
+    variables:
+      releaseTag: $[ stageDependencies.Guard.GuardJob.outputs['guard.version'] ]
+    steps:
+    - task: ManualValidation@1
+      displayName: Ejecutar release
+      timeoutInMinutes: 10080
+      inputs:
+        notifyUsers: '$(ejecutor)'
+        approvers: '$(ejecutor)'
+        allowApproversToApproveTheirOwnRuns: true
+        onTimeout: reject
+        instructions: |
+          EJECUTAR la release de DocumentIA a ${{ parameters.targetEnvironment }}. Esto NO es una aprobacion: la release ya esta aprobada.
+          Al concederlo la release arranca ya: modo mantenimiento, foto y despliegue.
+          Concedelo solo dentro de la ventana acordada. Rechazar cancela la release sin tocar el entorno.
+          Version: $(releaseTag)
+          Commit: $(Build.SourceVersion)
+          Rama: $(Build.SourceBranch)
 
 # ------------------------------------------------------------------------------------------------
 # 4. Foto: mantenimiento, drenado y foto de las capas que la release toca (settings, BD y codigo).
@@ -353,7 +392,7 @@ stages:
 - stage: Foto
   displayName: Foto
   dependsOn:
-    - Aprobacion
+    - Ejecutar
     - Build
   jobs:
   - job: FotoJob
@@ -998,6 +1037,7 @@ stages:
     - Guard
     - Build
     - Aprobacion
+    - Ejecutar
     - Foto
     - Migraciones
     - IA
@@ -1016,6 +1056,7 @@ stages:
       resultadoGuard: $[ stageDependencies.Guard.GuardJob.result ]
       resultadoBuild: $[ stageDependencies.Build.BuildJob.result ]
       resultadoAprobacion: $[ stageDependencies.Aprobacion.Aprobacion3.result ]
+      resultadoEjecutar: $[ stageDependencies.Ejecutar.Ejecutar.result ]
       resultadoFoto: $[ stageDependencies.Foto.FotoJob.result ]
       resultadoFotoCodigo: $[ stageDependencies.Foto.FotoCodigoJob.result ]
       resultadoMigraciones: $[ stageDependencies.Migraciones.Apply.result ]
@@ -1087,6 +1128,7 @@ stages:
           [ordered]@{ nombre = 'Guard'; resultado = '$(resultadoGuard)' },
           [ordered]@{ nombre = 'Build'; resultado = '$(resultadoBuild)' },
           [ordered]@{ nombre = 'Aprobacion'; resultado = '$(resultadoAprobacion)' },
+          [ordered]@{ nombre = 'Ejecutar'; resultado = '$(resultadoEjecutar)' },
           [ordered]@{ nombre = 'Foto'; resultado = '$(resultadoFoto)' },
           [ordered]@{ nombre = 'FotoCodigo'; resultado = '$(resultadoFotoCodigo)' },
           [ordered]@{ nombre = 'Migraciones'; resultado = '$(resultadoMigraciones)' },

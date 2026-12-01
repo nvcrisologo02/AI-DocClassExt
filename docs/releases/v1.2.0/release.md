@@ -23,7 +23,7 @@ Lista para quien aprueba y para negocio, sacada de `git log v1.1.1..develop` (23
 4. **Conexión segura con el gestor documental (GDC).** DocumentIA comprueba el certificado del GDC contra la CA corporativa de SAREB en lugar de aceptarlo sin validar. AB#101553 Done.
 5. **Admin con la identidad corporativa de SAREB.** Colores, logo, gráficos y tablas según el manual; cuadro de costes en el menú y filtro «mes en curso». AB#101124 Done (Tasks AB#101125 a AB#101128).
 6. **Configuración más limpia.** Se retiran 27 app settings y 4 secretos heredados sin efecto. No cambia el comportamiento. AB#101450 y AB#101452, Done; AB#101451 In Progress (decisiones pendientes que no bloquean la release).
-7. **Despliegue con la pipeline Release (842).** Un botón por entorno, tres aprobaciones, foto previa y vuelta atrás automática si algo falla (ADR-007 y ADR-008). AB#101582 y AB#101583, Done; AB#101581 Committed (se cierra con el hito 3, AB#101584).
+7. **Despliegue con la pipeline Release (842).** Un botón por entorno, tres aprobaciones y una fase Ejecutar con la que Techedge lanza la release aprobada en la ventana, foto previa y vuelta atrás automática si algo falla (ADR-007 y ADR-008). AB#101582 y AB#101583, Done; AB#101581 Committed (se cierra con el hito 3, AB#101584).
 
 Fuera de esta release, aunque aparezcan en los commits: el Bug AB#101437 (New: fallo de persistencia al procesar a la vez el mismo documento) solo está documentado, no corregido. Los repasos documentales (AB#101172 y AB#101446 a AB#101449, Done) y las mediciones de v1.1.0 y v1.1.1 (AB#100930, AB#100983 y AB#100988, Done) tampoco cambian el comportamiento. AB#100252 (Task Done) cambia el orquestador internamente sin efecto visible.
 
