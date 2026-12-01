@@ -356,8 +356,10 @@ stages:
 # ------------------------------------------------------------------------------------------------
 - stage: Ejecutar
   displayName: Ejecutar
+  # Tambien espera a Build: con el build en rojo no se pide Ejecutar, y al concederlo Foto arranca sin esperas.
   dependsOn:
     - Guard
+    - Build
     - Aprobacion
   condition: and(succeeded(), eq(dependencies.Guard.outputs['GuardJob.guard.yaAplicada'], 'false'))
   jobs:
