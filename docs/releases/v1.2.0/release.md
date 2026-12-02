@@ -1,15 +1,15 @@
 # Release v1.2.0
 
-Fecha: pendiente (ventana de PRE; en preparación, Fase 0-1 hechas) · Tag: v1.2.0 (sin crear) · Commit: 85626406 · Tag anterior: v1.1.1 (ba0a5b3) · Entorno: PRE y PRO (espejo de DEV)
+Fecha: PRE 2026-12-02 (run 80366 de la 842, en verde); PRO pendiente · Tag: v1.2.0 (sin crear) · Commit: 98c93f05 · Tag anterior: v1.1.1 (ba0a5b3) · Entorno: PRE y PRO (espejo de DEV)
 
-Commit candidato: `85626406`, HEAD de `develop` tras integrar el hito 2 de la release (`feature/101570-release-v1.2.0-pre`: luna, embeddings y scripts de smoke) y la rama de ConfigSeed (`feature/101075-configseed-alta-clave-natural`). Sustituye al candidato previo `bc41f289`. Guía del operador: [GUIA_OPERADOR_PRE.md](GUIA_OPERADOR_PRE.md).
+Commit desplegado en PRE: `98c93f05` (`98c93f05ec58571ee618e8f2b7436edc114a29ba`), HEAD de `release/v1.2.0` al lanzar el run 80366: el candidato `85626406` más los hitos 1 y 2 de la pipeline Release y la fase Ejecutar (AB#101581 a AB#101584). Candidatos previos: `bc41f289` y `85626406`. Guía del operador (camino manual de respaldo, no usado): [GUIA_OPERADOR_PRE.md](GUIA_OPERADOR_PRE.md).
 
 ## Validación
 
 - Build/tests sobre `85626406` (2026-11-26): `dotnet build src/backend/DocumentIA.sln` → 0 warnings / 0 errores · Tests unitarios `dotnet test src/backend/DocumentIA.Tests.Unit`: 1678/1678 · Formato `dotnet format --verify-no-changes`: limpio · Tests Python del diff (`python -m unittest scripts.database.tests.test_diff_config_exports`): 11/11 OK.
 - E2E DEV: smoke sobre DEV con el candidato previo `bc41f289`: run 1076980 del Test Plan 100069 (5 Passed, 3 N/A) y runner `20261126-100941/101546` (9/9). Sin cambios en `src/` entre `bc41f289` y `85626406` (`git diff --stat bc41f289..85626406 -- src/` vacío), por lo que el resultado vale para el candidato. Evidencia: `evidencias/testplan-100069-smoke-dev-2026-11-26.txt`.
-- Build y tests del commit que se despliega en PRE: los hace la stage Build de la 842 en el run de la ventana (pendiente).
-- E2E PRE: smoke pendiente (Fase 2) · E2E PRO: smoke pendiente.
+- Build y tests del commit que se despliega en PRE (`98c93f05`): stage Build del run 80366 (2026-12-01): build 0 warnings / 0 errores · Tests unitarios 1682/1682.
+- E2E PRE (puerta 1): stage Verificación del run 80366 (2026-12-02), smoke 6/6 PASS a la primera (informe `20261202-122251-pre-smoke`) más pasada de comprobación 3/3 PASS; Test Plan 100069 run 1077050 (5 Passed, 3 N/A). Evidencia: [`evidencias/run-80366-pre/`](evidencias/run-80366-pre/) · E2E PRO: smoke pendiente.
 - Ensayo en seco del pipeline 832 `pre` con `applyMissingConfig=true`: run 80266 (2026-11-26), 30 altas previstas. Evidencia: `evidencias/832-run-80266-dryrun-pre.txt`.
 - DEV en modo híbrido desde 2026-11-26 12:57:42Z (script 07, copia `ModeloConfigs__bak_20261126_125742`); el script 08 de luna se repitió en DEV el mismo día para las 4 tipologías de AB#101564. Evidencia: `evidencias/dev-hibrido-2026-11-26.txt`.
 
@@ -83,12 +83,12 @@ Desde el hito 3 (AB#101584) la ventana de PRE se hace con la pipeline Release (8
 
 | Puerta | Fecha | Resultado | Evidencia |
 |---|---|---|---|
-| 1 Smoke E2E PRE | | | |
-| 2 Golden | | | |
-| 3 Coste (condicional: PASS o N/A con motivo) | | | |
-| 4 Deriva | | | |
+| 1 Smoke E2E PRE | 2026-12-02 | PASS (6/6; Test Plan 5 Passed, 3 N/A) | Run 80366, stage Verificación; [`evidencias/run-80366-pre/smoke-report-20261202-122251.md`](evidencias/run-80366-pre/smoke-report-20261202-122251.md) y `smoke-resumen.json` |
+| 2 Golden | | pendiente | |
+| 3 Coste (condicional: PASS o N/A con motivo) | | pendiente | |
+| 4 Deriva | | pendiente; referencia guardada | [`evidencias/run-80366-pre/config-v1.2.0-pre.hashes.json`](evidencias/run-80366-pre/config-v1.2.0-pre.hashes.json) (export final del run 80366) |
 
-Test Plan 100069 (SMK-1..8): run <id> el <fecha>, <resultado>. (Referencia en DEV: run 1076980, 5 Passed y 3 N/A.)
+Test Plan 100069 (SMK-1..8): run 1077050 el 2026-12-02, 5 Passed (SMK-1, 3, 4, 5 y 6) y 3 N/A (SMK-2, 7 y 8), igual que la referencia en DEV (run 1076980, 5 Passed y 3 N/A).
 Go: <fecha> · <nombre>
 
 ## Runs de pipeline
@@ -97,7 +97,34 @@ Go: <fecha> · <nombre>
 |---|---|---|---|
 | 832 dryRun (`applyMissingConfig=true`) | pre | 80266 (2026-11-26) | 30 altas previstas |
 | 842 Release | pre | 80336 (2026-11-30, `develop` 115b67b8) | Cancelado en la aprobación 1: se decide lanzar sobre `release/v1.2.0` (foto de DEV). Guard y Build & Test verdes; `Foto` y siguientes saltadas, PRE sin tocar |
+| 842 Release | pre | 80366 (Release-20261201.2, `release/v1.2.0` 98c93f05, `simularFalloEn=ninguna`; lanzado 2026-12-01 08:07 UTC, Ejecutar concedido 2026-12-02 11:02 UTC, fin 12:51 UTC) | **Verde.** Todas las stages en verde; Foto fallida y Vuelta atrás omitidas. Detalle abajo. Artefacto [`release-pre-80366`](https://sareb.visualstudio.com/AI%20DocClassExt/_build/results?buildId=80366&view=artifacts&type=publishedArtifacts) con `resumen.md` (copia en [`evidencias/run-80366-pre/resumen.md`](evidencias/run-80366-pre/resumen.md)) |
 | 807 Migrations-BD | pre | | |
 | 799 completo | pre | | |
 | 807 Migrations-BD | prod | | |
 | 799 completo | prod | | |
+
+Los runs 807 y 799 de pre no se lanzan: desde el hito 3 los sustituyen las stages Migraciones y Código de la 842 (RELEASE_MANAGEMENT 2.0).
+
+### Run 80366 en PRE, por stage
+
+Datos del timeline del run y de su artefacto `release-pre-80366`, leídos el 2026-12-02.
+
+| Stage | Hora UTC | Resultado y datos |
+|---|---|---|
+| Guard | 12-01 08:07-08:14 | Verde: Kudu de pre y registro de la release comprobados |
+| Build & Test | 12-01 08:14-08:20 | Verde: 0 warnings, tests unitarios 1682/1682 |
+| Aprobación | 12-01 08:14 → 12-02 11:02 | Tres aprobaciones concedidas: 1.ª 08:16, 2.ª 12-01 11:13, 3.ª 12-02 11:02 |
+| Ejecutar | 12-02 11:02-11:05 | Concedido por el ejecutor (Aprobadores Techedge) |
+| Foto | 11:09-11:13 | Ingesta pausada; copias `CatalogoTdn1__rel_80366` (60), `CatalogoTdn2__rel_80366` (1186), `Tipologias__rel_80366` (213), `ModeloConfigs__rel_80366` (29), `PromptTemplates__rel_80366` (8); foto de 7 app settings y del código de las tres apps |
+| Migraciones | 11:13-11:20 | 38 aplicadas, 1 pendiente; cierre «Migrations aplicadas y verificadas correctamente. Ultima: 20261126190743_ReleaseAplicada» |
+| IA | 11:24-11:47 | Export de config de DEV y promoción de artefactos de IA, en verde |
+| Código | 11:47-11:55 | Functions (código y settings), Admin y AssetResolver desplegados; contrato de configuración validado |
+| Configuración | 11:58-12:05 | Pasos del manifiesto aplicados: `aplicar-luna.ps1`, `copy-embeddings-artifacts.ps1` y `07-modeloconfig-embeddings-modo-version.sql`; reinicio con health en verde |
+| Altas de config | 12:07-12:17 | `CatalogoTdn2` 1186 → 1188 (+2: CERJ-71 y LIPR-13), `Tipologias` 213 → 237 (+24); copias `__bak_configseed_build80366`; reinicio con health en verde |
+| Verificación | 12:20-12:25 | Export final y diff frente a DEV: 0 altas pendientes; smoke 6/6 y Test Plan 100069 run 1077050 |
+| Fin | 12:28-12:51 | Ingesta reactivada («Ingesta Activa en srbapppredocai»), cierre de la v1.2.0 registrado en `dbo.ReleaseAplicada`, artefacto publicado |
+
+Incidencias del run:
+- Fin tardó 23 minutos: el `Initialize job` del pool `docia-mdp-private` agotó los 1200 s descargando la tarea `AzureCLI 2.283.3`; al reintentar, todas las tareas se descargaron en segundos. Sin efecto en el resultado. Causa probable: corte puntual de red del pool (sin verificar). Se vigila en el run de PRO.
+
+Diferencias de configuración que quedan frente a DEV tras el run ([`diff-config-despues.txt`](evidencias/run-80366-pre/diff-config-despues.txt)): las mismas 11 filas de `ModeloConfigs` (`tarifas.ia`, 9 de `azure-content-understanding` y `extraction.gpt5-mini`) y 2 `PublishedAtUtc` de `PromptTemplates` de clasificación restringida, las mismas que había antes de la stage Altas, sin filas que falten en ninguno de los dos lados. Están por explicar fila a fila en la puerta 4 (sin verificar: los valores salen truncados en el diff).

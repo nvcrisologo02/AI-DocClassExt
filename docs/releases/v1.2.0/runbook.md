@@ -13,7 +13,20 @@ Instancia de docs/procedimientos/RELEASE_MANAGEMENT.md. Marcar cada paso con fec
 - [ ] **1.1** Build, tests y formato en local sobre el commit candidato con los comandos del bloque siguiente; copiar los n/n a `release.md`. — <fecha> · <resultado>
 - [ ] **1.2** E2E en DEV: `pwsh ./tests/e2e-postdeploy/run-e2e-postdeploy.ps1 -Environment dev -Profile smoke` y después `-Profile full -Parallel 2`. Requiere `tests/e2e-postdeploy/config/environments.json` (gitignored). FAIL esperados y vigentes están en `tests/e2e-postdeploy/README.md`. — <fecha> · <resultado>
 - [ ] **1.3** Export de configuración de referencia desde DEV con `export-config-release.ps1` (comando abajo); copiar el `.hashes.json` a `docs/releases/v1.2.0/evidencias/`. — <fecha> · <resultado>
-## Fase 2 — PRE, puerta técnica
+## Fase 2 — PRE con la pipeline Release (842)
+Camino principal desde el hito 3 (RELEASE_MANAGEMENT 2.0). Los pasos 2.1 a 2.4 siguientes son el camino manual de respaldo y no se han usado en PRE: los sustituyen las stages del run 80366.
+- [x] **2.0.1** `releases/CURRENT`, `release.json` y `cambios.md` en `develop`; rama `release/v1.2.0` en 98c93f05. — 2026-12-01 · hecho
+- [x] **2.0.2** Run 80366 (Release-20261201.2) lanzado sobre `release/v1.2.0`, `targetEnvironment=pre`, `simularFalloEn=ninguna`, commit 98c93f05. Sustituye al 80336, cancelado en la aprobación 1. — 2026-12-01 08:07 UTC · hecho
+- [x] **2.0.3** Guard en verde. — 2026-12-01 08:14 UTC · verde
+- [x] **2.0.4** Build en verde (1682/1682 tests unitarios); aprobaciones 1, 2 y 3 concedidas. — 2026-12-01 08:20 UTC (Build) y 2026-12-02 11:02 UTC (3.ª aprobación) · verde
+- [x] **2.0.5** Ejecutar concedido por el ejecutor; Foto, Migraciones, IA, Código, Configuración, Altas, Verificación y Fin en verde. — 2026-12-02 11:02-12:51 UTC · verde (Fin tardó 23 min por un timeout del pool al descargar la tarea AzureCLI; ver `release.md`)
+- [x] ~~**2.0.6** Vuelta atrás~~ — no aplica: ninguna stage falló y `VueltaAtras` se omitió.
+- [x] ~~**2.0.7** Cancelar~~ — no aplica: el run no se canceló.
+- [x] ~~**2.0.8** Reintentar~~ — no aplica: run en verde a la primera tras Ejecutar.
+- [x] ~~**2.0.9** Volver atrás una release en verde~~ — no aplica salvo decisión en la Fase 3; las copias `<Tabla>__rel_80366` siguen en la BD de PRE.
+- [x] **2.0.10** Run, resultado y enlace al artefacto `release-pre-80366` registrados en `release.md` («Runs de pipeline» y «Run 80366 en PRE, por stage»); copia de las evidencias en `evidencias/run-80366-pre/`. — 2026-12-02 · hecho
+
+## Fase 2 — PRE, puerta técnica (camino manual de respaldo)
 - [ ] **2.1.1** Pipeline 807 Migrations-BD con `targetEnvironment=pre` desde el commit candidato. El stage Generate publica `migrations.sql`; el stage Apply corre en el pool privado `docia-mdp-private` y su pre-check compara el conjunto de migraciones aplicadas con el del repo (no solo la última). — <fecha> · <resultado>
 - [ ] **2.1.2** En el log del stage Apply, `Pendientes: N` lista exactamente las migraciones de 0.5 y el cierre es `Migrations aplicadas y verificadas correctamente` (`MigrationsScript` es idempotente y contiene todas las del repo, no solo las nuevas). — <fecha> · <resultado>
 - [ ] **2.1.3** Scripts SQL de la release fuera de EF listados en 0.5, aplicados en PRE con token de Entra y medidos (duración por lote); antes de 2.1.1 si sustituyen a una migración EF (la registran en `__EFMigrationsHistory`). — <fecha> · <resultado>
@@ -36,7 +49,7 @@ Instancia de docs/procedimientos/RELEASE_MANAGEMENT.md. Marcar cada paso con fec
 - [ ] **2.4.6** Reiniciar `srbapppredocai` si 2.4.5 cambió filas: `az functionapp restart -n srbapppredocai -g SRBRGPREDOCSAI`. — <fecha> · <resultado>
 - [ ] **2.4.7** Purgar keys de las copias `ModeloConfigs__bak_*` creadas en 2.4.5 (mismo patrón que en DEV el 2026-09-22). — <fecha> · <resultado>
 - [ ] **2.4.8** Si 2.4.5 cambió filas, repetir el export de 2.3.4 (`-ReleaseTag v1.2.0-pre`, sobrescribe): la referencia de la puerta 4 debe incluir el `ModeloConfigs` final. — <fecha> · <resultado>
-- [ ] **2.5.1** Puerta 1 (smoke) pasada; resumen del run y salida de la KQL en `evidencias/`. — <fecha> · <resultado>
+- [x] **2.5.1** Puerta 1 (smoke) pasada; resumen del run y salida de la KQL en `evidencias/`. — 2026-12-02 · PASS: smoke 6/6 en la stage Verificación del run 80366 y Test Plan 100069 run 1077050 (5 Passed, 3 N/A); resumen en `evidencias/run-80366-pre/`. La salida de la KQL no se ha guardado.
 - [ ] **2.5.2** Puerta 2 (golden) pasada; `compare.md` en `evidencias/`. — <fecha> · <resultado>
 - [ ] **2.5.3** Puerta 4 (deriva) pasada; los dos `.hashes.json` (referencia de 2.3.4 o 2.4.8 y el de la puerta) en `evidencias/`. — <fecha> · <resultado>
 - [ ] **2.5.4** Puerta 3 (coste): si aplica, pasada al día siguiente con el cuadre en `evidencias/`; si no, N/A con motivo y las métricas de Azure Monitor del mismo día en `evidencias/`. — <fecha> · <resultado>
