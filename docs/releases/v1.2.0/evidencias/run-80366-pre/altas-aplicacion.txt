@@ -1,0 +1,6 @@
+[STEP] Obteniendo token de Entra ID para Azure SQL ...
+[INFO] La copia [dbo].[CatalogoTdn2__bak_configseed_build80366] ya existe; se conserva.
+[INFO] La copia [dbo].[Tipologias__bak_configseed_build80366] ya existe; se conserva.
+[STEP] Ejecutando D:\a\_work\1/config-diff/altas-config.sql en srbsqlpredocai.database.windows.net ...
+CatalogoTdn2: 1186 -> 1188 filas (+2)
+Tipologias: 213 -> 237 filas (+24)
