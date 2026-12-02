@@ -83,10 +83,10 @@ Desde el hito 3 (AB#101584) la ventana de PRE se hace con la pipeline Release (8
 
 | Puerta | Fecha | Resultado | Evidencia |
 |---|---|---|---|
-| 1 Smoke E2E PRE | 2026-12-02 | PASS (6/6; Test Plan 5 Passed, 3 N/A) | Run 80366, stage Verificación; [`evidencias/run-80366-pre/smoke-report-20261202-122251.md`](evidencias/run-80366-pre/smoke-report-20261202-122251.md) y `smoke-resumen.json` |
-| 2 Golden | | pendiente | |
-| 3 Coste (condicional: PASS o N/A con motivo) | | pendiente | |
-| 4 Deriva | | pendiente; referencia guardada | [`evidencias/run-80366-pre/config-v1.2.0-pre.hashes.json`](evidencias/run-80366-pre/config-v1.2.0-pre.hashes.json) (export final del run 80366) |
+| 1 Smoke E2E PRE | 2026-12-02 | PASS (6/6; Test Plan 5 Passed, 3 N/A; KQL: solo hosts de IA de PRE, 0 no 2xx, 0 referencias a PRO) | Run 80366, stage Verificación; [`evidencias/run-80366-pre/smoke-report-20261202-122251.md`](evidencias/run-80366-pre/smoke-report-20261202-122251.md), `smoke-resumen.json` y [`kql-hosts-ia-puerta1.txt`](evidencias/run-80366-pre/kql-hosts-ia-puerta1.txt) |
+| 2 Golden | 2026-12-02 | PASS: TDN1 64,88% frente a 64,67% (p=1,0000) y TDN2 39,19% frente a 39,61% (p=0,5000), diferencia dentro del ruido | Golden de PRE `20261202-150308-v1.2.0-pre-golden` (467/467 OK, 14:03-15:13 UTC, modelo `classification.gpt56-luna`, DocumentIA.Batch `b583535`) frente a la línea base de DEV `20261126-hibrido-v5-gpt56-luna-golden`; [`evidencias/run-80366-pre/golden-compare-puerta2.md`](evidencias/run-80366-pre/golden-compare-puerta2.md) |
+| 3 Coste (obligatoria: la release toca la IA) | | pendiente: Cost Management del 2026-12-02 (smoke y golden), a cerrar el 2026-12-03 | |
+| 4 Deriva | 2026-12-02 | PASS: hash idéntico en las cinco tablas | Referencia [`config-v1.2.0-pre.hashes.json`](evidencias/run-80366-pre/config-v1.2.0-pre.hashes.json) (export final del run 80366, 12:21 UTC) frente a [`config-v1.2.0-pre-puerta4.hashes.json`](evidencias/run-80366-pre/config-v1.2.0-pre-puerta4.hashes.json) (15:13 UTC, tras las puertas 1 y 2) |
 
 Test Plan 100069 (SMK-1..8): run 1077050 el 2026-12-02, 5 Passed (SMK-1, 3, 4, 5 y 6) y 3 N/A (SMK-2, 7 y 8), igual que la referencia en DEV (run 1076980, 5 Passed y 3 N/A).
 Go: <fecha> · <nombre>
@@ -127,4 +127,4 @@ Datos del timeline del run y de su artefacto `release-pre-80366`, leídos el 202
 Incidencias del run:
 - Fin tardó 23 minutos: el `Initialize job` del pool `docia-mdp-private` agotó los 1200 s descargando la tarea `AzureCLI 2.283.3`; al reintentar, todas las tareas se descargaron en segundos. Sin efecto en el resultado. Causa probable: corte puntual de red del pool (sin verificar). Se vigila en el run de PRO.
 
-Diferencias de configuración que quedan frente a DEV tras el run ([`diff-config-despues.txt`](evidencias/run-80366-pre/diff-config-despues.txt)): las mismas 11 filas de `ModeloConfigs` (`tarifas.ia`, 9 de `azure-content-understanding` y `extraction.gpt5-mini`) y 2 `PublishedAtUtc` de `PromptTemplates` de clasificación restringida, las mismas que había antes de la stage Altas, sin filas que falten en ninguno de los dos lados. Están por explicar fila a fila en la puerta 4 (sin verificar: los valores salen truncados en el diff).
+Diferencias de configuración que quedan frente a DEV tras el run ([`diff-config-despues.txt`](evidencias/run-80366-pre/diff-config-despues.txt)): las mismas 11 filas de `ModeloConfigs` (`tarifas.ia`, 9 de `azure-content-understanding` y `extraction.gpt5-mini`) y 2 `PublishedAtUtc` de `PromptTemplates` de clasificación restringida, las mismas que había antes de la stage Altas, sin filas que falten en ninguno de los dos lados. No afectan a la puerta 4, que compara PRE consigo mismo. Son diferencias entre entornos por explicar fila a fila antes de la Fase 4 (sin verificar: los valores salen truncados en el diff).
