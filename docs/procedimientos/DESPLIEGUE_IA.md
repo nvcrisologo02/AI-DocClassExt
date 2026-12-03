@@ -1,5 +1,7 @@
 # Despliegue de IA — guía operativa de la promoción de artefactos por entornos
 
+> Última revisión: 2026-11-22 (AB#101447, contraste con `azure-pipelines-ai-artifacts.yml`, `infra/ai/*`, `scripts/ai/lib/promotion-route.ps1` y ADR-001). La Copy API de Content Understanding funciona de PRO a DEV y PRE (manifiestos `copied` del 2026-09-21); solo falla entre las dos cuentas de PRO. Las menciones a gpt-4o-mini describen PRE y PRO; en DEV el modelo generativo es gpt-5.6-luna desde el 2026-11-20 (ADR-004), cuyo deployment no figura en `infra/ai/deployments.dev.json` (pendiente de la release). Comprobado el 2026-11-23: los checks 64 (`pre`) y 65 (`prod`) siguen activos y AB#100809 (primer run real) sigue en New.
+
 Guía de extremo a extremo para desplegar (promocionar) los artefactos de IA de
 DocumentIA entre entornos: qué se promociona, en qué sentido, con qué mecanismo,
 qué aprobaciones hacen falta, cómo se verifica y cómo se deshace. Ordena la
@@ -10,7 +12,7 @@ secuencia y remite a la fuente de cada comando; no los duplica (AB#100803).
 | [`infra/ai/README.md`](../../infra/ai/README.md) | Referencia técnica: ficheros y manifiestos, scripts paso a paso, pipeline en detalle, cutover, estados por entorno |
 | [`RELEASE_MANAGEMENT.md`](./RELEASE_MANAGEMENT.md) §2.4, §2.5 y 4.12 | Cuándo se lanza dentro de una release, contingencia manual, puertas y evidencias |
 | [ADR-001](../decisiones/ADR-001-promocion-artefactos-ia-dev-pre-pro.md) | La decisión del sentido DEV → PRE → PRO y sus consecuencias de permisos |
-| [`RUNBOOK_RELEASE_PRO_2026-09.md`](./RUNBOOK_RELEASE_PRO_2026-09.md) | Runbook de una release concreta; sus reglas fijas (p. ej. la configuración no se promociona por `Id`) |
+| [`RUNBOOK_RELEASE_PRO_2026-09.md`](./RUNBOOK_RELEASE_PRO_2026-09.md) | Runbook histórico de una release concreta (sustituido por RELEASE_MANAGEMENT); sus reglas fijas (p. ej. la configuración no se promociona por `Id`) |
 
 ## 1. Qué se promociona
 
@@ -47,7 +49,7 @@ septiembre de 2026; no es una vía de promoción.
 Reglas que no se saltan:
 
 - Una versión nueva de analyzer o clasificador lleva **identificador nuevo**; sustituir uno existente (`-Force`) es decisión manual fuera del pipeline.
-- La configuración de BD **no se promociona por `Id`** (regla fija 4 del runbook): el pipeline solo exporta y compara, nunca aplica.
+- La configuración de BD **no se promociona por `Id`** (regla fija 4 del runbook): el pipeline exporta y compara, y solo con `applyMissingConfig` da de alta por clave natural las filas que faltan en el destino. Nunca actualiza ni borra (ADR-005).
 - PRO no cambia de recursos: `apply-deployments.ps1` no corre contra `prod`.
 
 ## 3. Mecanismo estándar: pipeline 832 "AI DocClassExt (AiArtifacts)"
@@ -67,6 +69,7 @@ Parámetros:
 | `releaseTag` | `auto` (= `build-<id>`) | Nombre de los ficheros de config exportados |
 | `runValidation` | `true` | Lanza la validación (cuesta dinero: `analyzeBinary` en los dos lados) |
 | `dryRun` | `false` | Ensayo sin escrituras; **el primer run de cada salto se lanza así** |
+| `applyMissingConfig` | `false` | Altas por clave natural de la config que solo existe en el origen (ADR-005). Con `dryRun` solo genera `altas-config.sql`; sin él añade la etapa ConfigApply |
 
 Etapas: **Guard** (rechaza combinaciones inválidas de parámetros) → **Export**
 (config de la BD del origen, artefacto `db-config`) → **AiArtifacts** (job de
@@ -74,7 +77,11 @@ despliegue sobre el environment del destino: datasets, deployments fuera de
 `prod`, analyzers CU en primaria y secundaria, artefactos DI y validación;
 publica manifiestos e informe en `ai-artifacts-<env>-<intento>`) →
 **ConfigSeed** (export del destino y diff por clave natural, artefacto
-`config-diff`; no aplica nada).
+`config-diff`; con `applyMissingConfig` añade `altas-config.sql` y comprueba los
+App Settings de los alias de `ModeloConfigs`; no escribe) → **ConfigApply** (solo
+con `applyMissingConfig` y sin `dryRun`: aprobación del environment del destino,
+copia `__bak`, altas en una transacción y diff posterior sin altas pendientes;
+artefacto `config-apply-<intento>`).
 
 El pipeline es idempotente: sobre un entorno ya promocionado todo sale
 `present`/`ok`, y un artefacto que existe en destino con otra definición para
@@ -102,7 +109,9 @@ Pendiente conocido para el primer run real PRE → PRO (estado 2026-09-30, READM
 "Estado de verificación"): crear el contenedor `documentai` en
 `srbstgprodocai`, versionar los manifiestos `.prod.` que genere la pasada, y
 tener en cuenta que ningún script copia todavía el dataset del clasificador de
-DI (`srbstgproapppdocai`).
+DI (`srbstgproapppdocai`). A 2026-11-22 los manifiestos `.prod.` siguen sin
+existir en el repo; v1.0.0 y v1.1.x declararon «Artefactos de IA: ninguno» y el
+primer run real contra PRO consta como pendiente (AB#100809); el contenedor `documentai` ya existe en `srbstgprodocai` y en `srbstgproapppdocai` (comprobado el 2026-11-23); los manifiestos `.prod.` siguen pendientes de la primera pasada.
 
 ## 6. Contingencia manual
 

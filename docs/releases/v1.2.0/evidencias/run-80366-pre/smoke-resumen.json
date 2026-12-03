@@ -1,0 +1,14 @@
+{
+  "entorno": "pre",
+  "candidato": "98c93f05ec58571ee618e8f2b7436edc114a29ba",
+  "version": "v1.2.0",
+  "intentosPrimeraPasada": 1,
+  "passPrimeraPasada": 6,
+  "passEsperados": 6,
+  "exitSegundaPasada": 0,
+  "publicado": true,
+  "informes": [
+    "20261202-122251-pre-smoke",
+    "20261202-122407-pre-smoke"
+  ]
+}

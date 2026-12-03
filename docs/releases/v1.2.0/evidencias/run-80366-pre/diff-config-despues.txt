@@ -1,0 +1,57 @@
+   (clave Codigo; columnas: Id, Codigo, Nombre, Descripcion, TDN2_Prompt; se ignoran Id)
+== CatalogoTdn1: config-v1.2.0-pre-despues.sql 60 filas | config-v1.2.0-dev.sql 60 filas | solo en A 0 | solo en B 0 | distintas 0
+   (clave Codigo; columnas: Id, Codigo, Nombre, Descripcion, CodigoTdn1, Tdn1Id; se ignoran Id)
+== CatalogoTdn2: config-v1.2.0-pre-despues.sql 1188 filas | config-v1.2.0-dev.sql 1188 filas | solo en A 0 | solo en B 0 | distintas 0
+   (clave Key; columnas: Id, Tipo, Key, Provider, Activo, ConfiguracionJson, FechaCreacion, FechaActualizacion, CreadoPor; se ignoran CreadoPor, FechaActualizacion, FechaCreacion, Id)
+== ModeloConfigs: config-v1.2.0-pre-despues.sql 33 filas | config-v1.2.0-dev.sql 33 filas | solo en A 0 | solo en B 0 | distintas 11
+   distinta   PK=tarifas.ia [NULL | 4 | tarifas.ia | catalogo] -> ConfiguracionJson
+        ConfiguracionJson: A={
+\n  "Moneda": "EUR",
+\n  "Tarifas": [
+\n    {
+\n      "Modelo": "gpt�(3157 chars)
+                           B={\n  "Moneda": "EUR",\n  "Tarifas": [\n    {\n      "Modelo": "gpt-4o-�(3055 chars)
+   distinta   PK=cera.15.azure-cu [NULL | 1 | cera.15.azure-cu | azure-content-understanding] -> ConfiguracionJson
+        ConfiguracionJson: A={"Key":"cera.15.azure-cu","Provider":"azure-content-understanding","An�(431 chars)
+                           B={"Key":"cera.15.azure-cu","Provider":"azure-content-understanding","An�(419 chars)
+   distinta   PK=comu.04.azure-cu [NULL | 1 | comu.04.azure-cu | azure-content-understanding] -> ConfiguracionJson
+        ConfiguracionJson: A={"Key":"comu.04.azure-cu","Provider":"azure-content-understanding","An�(431 chars)
+                           B={"Key":"comu.04.azure-cu","Provider":"azure-content-understanding","An�(419 chars)
+   distinta   PK=comu.07.azure-cu [NULL | 1 | comu.07.azure-cu | azure-content-understanding] -> ConfiguracionJson
+        ConfiguracionJson: A={"Key":"comu.07.azure-cu","Provider":"azure-content-understanding","An�(431 chars)
+                           B={"Key":"comu.07.azure-cu","Provider":"azure-content-understanding","An�(419 chars)
+   distinta   PK=deac.07.azure-cu [NULL | 1 | deac.07.azure-cu | azure-content-understanding] -> ConfiguracionJson
+        ConfiguracionJson: A={"Key":"deac.07.azure-cu","Provider":"azure-content-understanding","An�(431 chars)
+                           B={"Key":"deac.07.azure-cu","Provider":"azure-content-understanding","An�(419 chars)
+   distinta   PK=docj.10.azure-cu [NULL | 1 | docj.10.azure-cu | azure-content-understanding] -> ConfiguracionJson
+        ConfiguracionJson: A={"Key":"docj.10.azure-cu","Provider":"azure-content-understanding","An�(431 chars)
+                           B={"Key":"docj.10.azure-cu","Provider":"azure-content-understanding","An�(419 chars)
+   distinta   PK=docj.19.azure-cu [NULL | 1 | docj.19.azure-cu | azure-content-understanding] -> ConfiguracionJson
+        ConfiguracionJson: A={"Key":"docj.19.azure-cu","Provider":"azure-content-understanding","An�(431 chars)
+                           B={"Key":"docj.19.azure-cu","Provider":"azure-content-understanding","An�(419 chars)
+   distinta   PK=extraction.gpt5-mini [NULL | 1 | extraction.gpt5-mini | azure-openai] -> ConfiguracionJson
+        ConfiguracionJson: A={"Key":"extraction.gpt5-mini","Provider":"azure-openai","IsDefault":fa�(404 chars)
+                           B={"Key":"extraction.gpt5-mini","Provider":"azure-openai","ApiKey":"","A�(404 chars)
+   distinta   PK=cera.44_basura.azure-cu [NULL | 1 | cera.44_basura.azure-cu | azure-content-understanding] -> ConfiguracionJson
+        ConfiguracionJson: A={"Key":"cera.44_basura.azure-cu","Provider":"azure-content-understandi�(445 chars)
+                           B={"Key":"cera.44_basura.azure-cu","Provider":"azure-content-understandi�(433 chars)
+   distinta   PK=nota.simple.1_6_GGAA.azure-cu [NULL | 1 | nota.simple.1_6_GGAA.azure-cu | azure-content-understanding] -> ConfiguracionJson
+        ConfiguracionJson: A={"Key":"nota.simple.1_6_GGAA.azure-cu","Provider":"azure-content-under�(452 chars)
+                           B={"Key":"nota.simple.1_6_GGAA.azure-cu","Provider":"azure-content-under�(440 chars)
+   distinta   PK=nota.simple.1_6_GGAA.azure-cu-we [NULL | 1 | nota.simple.1_6_GGAA.azure-cu-we | azure-content-understanding] -> ConfiguracionJson
+        ConfiguracionJson: A={"Key":"nota.simple.1_6_GGAA.azure-cu-we","Provider":"azure-content-un�(457 chars)
+                           B={"Key":"nota.simple.1_6_GGAA.azure-cu-we","Provider":"azure-content-un�(445 chars)
+   (clave TipologiaCodigo; columnas: Id, TipologiaCodigo, ConfiguracionJson, Estado, FechaCreacion, FechaActualizacion, PublicadaEn, PublicadaPor; se ignoran FechaActualizacion, FechaCreacion, Id, PublicadaEn, PublicadaPor)
+== PluginTipologiaConfigs: config-v1.2.0-pre-despues.sql 5 filas | config-v1.2.0-dev.sql 5 filas | solo en A 0 | solo en B 0 | distintas 0
+   (clave PromptKey+Version; columnas: Id, PromptKey, Version, Content, IsActive, Description, CreatedAtUtc, CreatedBy, UpdatedAtUtc, UpdatedBy, PublishedAtUtc, PublishedBy; se ignoran CreatedAtUtc, Id, UpdatedAtUtc)
+== PromptTemplates: config-v1.2.0-pre-despues.sql 8 filas | config-v1.2.0-dev.sql 8 filas | solo en A 0 | solo en B 0 | distintas 2
+   distinta   PK=('classification.restricted.user', '1') [NULL | classification.restricted.user | 1 | {CONTEXT_PROMPT}\n\nTIPOLOG�AS CANDIDATA�(185 chars)] -> PublishedAtUtc
+        PublishedAtUtc: A=2026-08-14T08:01:48.2464602
+                        B=2026-09-02T13:00:20.9935062
+   distinta   PK=('classification.restricted.system', '1') [NULL | classification.restricted.system | 1 | Eres un sistema experto en clasificaci�n�(754 chars)] -> PublishedAtUtc
+        PublishedAtUtc: A=2026-08-14T08:01:48.2464602
+                        B=2026-09-02T13:00:20.9935062
+   (clave Codigo; columnas: Id, Codigo, Nombre, Version, Activa, ConfiguracionJson, FechaCreacion, FechaActualizacion, CreadoPor, Estado, PublicadaEn, PublicadaPor, VersionPublicada; se ignoran CreadoPor, FechaActualizacion, FechaCreacion, Id, PublicadaEn, PublicadaPor)
+== Tipologias: config-v1.2.0-pre-despues.sql 237 filas | config-v1.2.0-dev.sql 237 filas | solo en A 0 | solo en B 0 | distintas 0
+== altas: 0 (solo en B, por clave natural) -> D:\a\_work\_temp/altas-pendientes.sql
+   alias de ModeloConfigs: (ninguno)

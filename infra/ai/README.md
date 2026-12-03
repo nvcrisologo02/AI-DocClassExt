@@ -36,7 +36,7 @@ de referencia para una limpieza futura de los recursos origen.
     solo existe en PRO; son las Tareas 1 y 2 del plan las que lo crean en DEV
     y PRE.
   - `"intent": "observed"` (`deployments.prod.json`): estado **real**,
-    verificado por ARM (`source: "arm"`, `observedAtUtc` con la fecha exacta
+    verificado por ARM, salvo `gpt-5.6-luna`, declarado como estado deseado desde v1.2.0 hasta que plataforma lo cree en PRO (`source: "arm"`, `observedAtUtc` con la fecha exacta
     del listado — `az cognitiveservices account deployment list`, sin
     escritura, el 2026-09-21). Incluye `gpt-4o` y un segundo `gpt-5-mini` en
     la cuenta secundaria (`srbaisrv-westeurope`) que no estaban en la
@@ -55,6 +55,7 @@ de referencia para una limpieza futura de los recursos origen.
     `text-embedding-3-large` y los tres alias `prebuilt-analyzer-*`) con los
     deployments de cada cuenta; cada nombre debe existir en `accounts` del
     mismo fichero.
+  - `gpt-5.6-luna` (modelo `gpt-5.6-luna`, versión `2026-07-09`, SKU `DataZoneStandard`, capacidad 150) figura en los tres ficheros, en la cuenta primaria de cada entorno, desde v1.2.0 en los tres entornos (ADR-004). En DEV ya existe; en PRE lo crea `apply-deployments.ps1` desde el pipeline 832. En PRO es estado deseado: el 832 no gestiona deployments en prod y lo crea plataforma o un run manual del script en la Fase 4 de la release.
 
 - **`di-artifacts.json`**: clasificadores y modelos personalizados de
   Document Intelligence en el recurso origen (`srbdiprodocai`, PRO) que hay
@@ -607,7 +608,8 @@ solicitud del 2026-09-22, fuera de git). Su uso dentro de una release está en
 | `preGatesPassed` | booleano, `false` | Obligatorio con `prod`: las cuatro puertas de PRE en PASS |
 | `releaseTag` | texto, `auto` (por defecto) = `build-<id>` | Nombre de los ficheros de config exportados; ADO trata como obligatorio un parámetro string sin default no vacío, de ahí el centinela `auto` |
 | `runValidation` | booleano, `true` | Lanza `validate-analyzer.ps1` (cuesta dinero: `analyzeBinary` en los dos lados) |
-| `dryRun` | booleano, `false` | Ensayo sin escrituras: todos los scripts de `scripts/ai/` reciben `-DryRun` (solo GET y el plan de lo que harían); Export y ConfigSeed corren igual porque solo leen. Lanzar así el primer run de cada salto |
+| `dryRun` | booleano, `false` | Ensayo sin escrituras: todos los scripts de `scripts/ai/` reciben `-DryRun` (solo GET y el plan de lo que harían); Export y ConfigSeed corren igual porque solo leen, y ConfigApply no se incluye. Lanzar así el primer run de cada salto |
+| `applyMissingConfig` | booleano, `false` | Altas por clave natural de la config que solo existe en el origen (ADR-005): ConfigSeed genera `altas-config.sql` y, sin `dryRun`, ConfigApply lo aplica tras la aprobación |
 
 Etapas, todas en el pool privado `docia-mdp-private` (SQL y DI de PRE por
 private endpoint):
@@ -627,11 +629,22 @@ private endpoint):
    en el artefacto `ai-artifacts-<env>-<intento>`, también si falla: los
    manifiestos se escriben en el agente y hay que versionarlos a mano aquí.
 4. **ConfigSeed**: export de la BD del destino y `diff-config-exports.py`
-   por clave natural frente al export del origen (en `prod` sin
-   `ModeloConfigs`). Artefacto `config-diff` con el diff y el `.hashes.json`
-   del destino; su `.sql` no se publica porque puede llevar keys. **No aplica
-   nada**: la configuración no se promociona por `Id` (regla fija 4 del
-   runbook).
+   por clave natural frente al export del origen (`ModeloConfigs` incluido
+   también en `prod`). Artefacto `config-diff` con el diff y el `.hashes.json`
+   del destino; su `.sql` no se publica porque puede llevar keys. No escribe:
+   la configuración no se promociona por `Id` (regla fija 4 del runbook). Con
+   `applyMissingConfig` añade `altas-config.sql`, con las filas que solo
+   existen en el origen y sin `Id` (rechaza `ModeloConfigs` con `Endpoint` o
+   `ApiKey` con valor), y comprueba que el destino tiene el App Setting
+   `AI__Resources__<alias>__Endpoint` de cada alias.
+5. **ConfigApply**: solo con `applyMissingConfig` y sin `dryRun`. Job de
+   despliegue sobre el environment del destino, en una etapa propia para que
+   la aprobación llegue con `config-diff` ya publicado.
+   `apply-config-altas.ps1` copia cada tabla que recibe altas en
+   `<Tabla>__bak_configseed_build<id>`, ejecuta las altas en una transacción
+   (solo `INSERT` sobre las 6 tablas de configuración) y un diff posterior
+   debe salir sin altas pendientes. Artefacto `config-apply-<intento>`
+   (ADR-004).
 
 El pipeline no pasa `-Force`: sobre un entorno ya promocionado todo sale
 `present` u `ok`, y un artefacto que existe en destino con otra definición
@@ -686,13 +699,10 @@ Que las Functions de un entorno usen sus recursos propios en lugar de los de
 PRO es un cambio de configuración, no de artefactos, y se hace en este orden
 (ventana sin tráfico de evaluación en curso):
 
-1. **Keys en el Key Vault del entorno** con los nombres de secreto actuales
-   (`Extraction--AzureContentUnderstanding--ApiKey`,
-   `Extraction--GptFallback--ApiKey`, `Classification--GptFallback--ApiKey`
-   con la key de la cuenta Foundry primaria;
-   `Classification--AzureDocumentIntelligence--ApiKey` con la de DI). Solo
-   cubren el modo `ApiKey` de los App Settings; las filas de `ModeloConfigs`
-   usan `DefaultAzureCredential`.
+1. **Sin secretos de clave en el Key Vault del entorno.** Desde AB#101450 no hacen
+   falta secretos `*--ApiKey` de IA: las filas de `ModeloConfigs` usan
+   `DefaultAzureCredential` y los app settings de conexión que los referenciaban
+   se retiraron.
 2. **Variables `AI_*` del entorno en `infra/ai/pipeline-variables.yml`**
    (`AI_OPENAI_PRIMARY_ENDPOINT`, `AI_CU_PRIMARY_ENDPOINT`,
    `AI_CU_SECONDARY_ENDPOINT`, `AI_DI_ENDPOINT`) apuntando a
@@ -704,39 +714,25 @@ PRO es un cambio de configuración, no de artefactos, y se hace en este orden
    warning si ya existen con otro valor. El bloque `dev` apunta a DEV desde
    el 2026-09-22 y `pre` a PRE desde el 2026-09-23; `prod` apunta a los
    recursos de PRO, que PRO resuelve por alias desde el 2026-10-08 (v1.0.0,
-   AB#100321). Ningún pipeline cambia las
-   cuatro claves de las opciones directas que ya existen con PRO (ver paso
-   2b).
-2b. **Forzar a mano los cuatro endpoints de las opciones directas**
-   (`Extraction__AzureContentUnderstanding__Endpoint`,
-   `Extraction__GptFallback__Endpoint`,
-   `Classification__AzureDocumentIntelligence__Endpoint`,
-   `Classification__GptFallback__Endpoint`). `ensure-app-settings.ps1`
-   conserva a propósito las claves existentes, y se ha decidido no cambiarlo
-   (el cutover es un paso puntual por entorno). Con los valores de
-   `resources.<env>.json`, para DEV:
+   AB#100321). Ningún pipeline cambia las `AI__Resources__*__Endpoint` que ya
+   existen con PRO (ver paso 2b).
+2b. **Comprobar a mano los cuatro endpoints `AI__Resources__*__Endpoint`.**
+   `ensure-app-settings.ps1` conserva a propósito las claves existentes, y se
+   ha decidido no cambiarlo (el cutover es un paso puntual por entorno). Si
+   alguna ya existía con el host de PRO, se fuerza con `az functionapp config
+   appsettings set` y los valores de `resources.<env>.json`. Para comprobar,
+   en DEV:
 
    ```powershell
    # El RG de DEV está en la suscripción Core Desarrollo (8764f9ff…), no en la
    # de PRO que az usa por defecto: sin --subscription da AuthorizationFailed.
-   az functionapp config appsettings set --subscription 8764f9ff-fe37-4c03-bde9-6294622bef6d `
-     --resource-group SRBRGDEVDOCSAI --name srbappdevdocai --output none --settings `
-     "Extraction__AzureContentUnderstanding__Endpoint=https://srbaisrv01devdocai.services.ai.azure.com/" `
-     "Extraction__GptFallback__Endpoint=https://srbaisrv01devdocai.openai.azure.com" `
-     "Classification__AzureDocumentIntelligence__Endpoint=https://srbdidevdocai.cognitiveservices.azure.com/" `
-     "Classification__GptFallback__Endpoint=https://srbaisrv01devdocai.openai.azure.com"
-   ```
-
-   Después, comprobar que las ocho claves de IA llevan hosts del entorno:
-
-   ```powershell
    az functionapp config appsettings list --subscription 8764f9ff-fe37-4c03-bde9-6294622bef6d `
      --resource-group SRBRGDEVDOCSAI --name srbappdevdocai `
      --query "[?ends_with(name, '__Endpoint') && name != 'GDC__Endpoint'].[name, value]" -o table
    ```
 
-   Sin este paso, `AuthMode=ApiKey` con la key del entorno contra el host de
-   PRO devuelve 401 en CU, DI y fallback GPT.
+   Las cuatro claves `AI__Resources__*__Endpoint` deben llevar hosts del
+   entorno.
 3. **`scripts/ai/set-resource-aliases.sql`** contra la BD del entorno:
    asigna `ResourceAlias` (`openai_primary`, `cu_primary`, `cu_secondary`
    para las claves `-we`, `di`) a cada fila activa de `ModeloConfigs` y
@@ -772,8 +768,8 @@ Dos trampas conocidas y cómo quedan resueltas:
 
 - `scripts/configuration/ensure-app-settings.ps1` (el que usa el pipeline)
   no sobrescribe claves existentes, y no se cambia. Las cuatro
-  `AI__Resources__*__Endpoint` las crea el despliegue; las cuatro claves de
-  las opciones directas que ya existen con PRO se fuerzan a mano en cada
+  `AI__Resources__*__Endpoint` las crea el despliegue; las que ya existen con PRO
+  se fuerzan a mano en cada
   entorno (paso 2b) y se comprueban con la consulta de ese paso.
 - `ConfigurationSeedService.MergeMissingJsonProperties` reinyecta en cada
   arranque cualquier propiedad ausente o vacía desde los seeds

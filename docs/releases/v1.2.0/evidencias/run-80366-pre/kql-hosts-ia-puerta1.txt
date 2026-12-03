@@ -1,0 +1,23 @@
+Puerta 1 v1.2.0 PRE - KQL «hosts de IA» del Anexo D de RELEASE_MANAGEMENT
+App Insights srbappipredocai (AppId 97dab15a-650e-4c5e-89c6-92321b9ecf05), consultado el 2026-12-02 por la API de App Insights.
+Ventana: 2026-12-02 12:22:00-12:26:00 UTC (smoke del run 80366: 12:22:51-12:24:50 UTC).
+Resultado: PASS. Solo hosts de PRE, 0 respuestas no 2xx, 0 referencias a PRO. Q1 sin filas (campo data vacío en PRE; se usa la variante por target, Q2).
+
+== Q1: dependencies | where timestamp between (datetime(2026-12-02T12:22:00Z) .. datetime(2026-12-02T12:26:00Z)) | where type == "Http" | extend host = tostring(parse_url(data).Host) | where host has_any ("openai.azure.com", "services.ai.azure.com", "cognitiveservices.azure.com") | summarize llamadas = count(), no_ok = countif(resultCode !in ("200", "201", "202")) by host, resultCode | order by host asc
+['host', 'resultCode', 'llamadas', 'no_ok']
+(sin filas)
+== Q2: dependencies | where timestamp between (datetime(2026-12-02T12:22:00Z) .. datetime(2026-12-02T12:26:00Z)) | where target has_any ("openai.azure.com", "services.ai.azure.com", "cognitiveservices.azure.com") | summarize llamadas = count(), no_ok = countif(resultCode !in ("200", "201", "202")) by target, resultCode | order by target asc
+['target', 'resultCode', 'llamadas', 'no_ok']
+['srbaisrv01predocai.openai.azure.com', '200', 8, 0]
+['srbaisrv02predocai.services.ai.azure.com', '202', 1, 0]
+['srbaisrv02predocai.services.ai.azure.com', '200', 8, 0]
+['srbdipredocai.cognitiveservices.azure.com', '202', 8, 0]
+['srbdipredocai.cognitiveservices.azure.com', '200', 27, 0]
+== Q3: union dependencies, traces | where timestamp between (datetime(2026-12-02T12:22:00Z) .. datetime(2026-12-02T12:26:00Z)) | where target has "prodocai" or target has "upe48" or name has "prodocai" or message has "prodocai" | summarize n = count()
+['n']
+[0]
+== Q4: union dependencies, requests | where timestamp between (datetime(2026-12-02T12:22:00Z) .. datetime(2026-12-02T12:26:00Z)) | summarize n = count() by itemType, cloud_RoleName
+['itemType', 'cloud_RoleName', 'n']
+['request', 'srbapppredocai', 133]
+['request', 'srbwebpluginassetresolverpre', 3]
+['dependency', 'srbapppredocai', 373]
