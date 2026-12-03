@@ -89,7 +89,7 @@ Desde el hito 3 (AB#101584) la ventana de PRE se hace con la pipeline Release (8
 | 4 Deriva | 2026-12-02 | PASS: hash idéntico en las cinco tablas | Referencia [`config-v1.2.0-pre.hashes.json`](evidencias/run-80366-pre/config-v1.2.0-pre.hashes.json) (export final del run 80366, 12:21 UTC) frente a [`config-v1.2.0-pre-puerta4.hashes.json`](evidencias/run-80366-pre/config-v1.2.0-pre-puerta4.hashes.json) (15:13 UTC, tras las puertas 1 y 2) |
 
 Test Plan 100069 (SMK-1..8): run 1077050 el 2026-12-02, 5 Passed (SMK-1, 3, 4, 5 y 6) y 3 N/A (SMK-2, 7 y 8), igual que la referencia en DEV (run 1076980, 5 Passed y 3 N/A).
-Go: <fecha> · <nombre>
+Go: 2026-12-03 · Ignacio Varas Crisologo. Las cuatro puertas en PASS (1, 2 y 4 el 2026-12-02; 3 el 2026-12-03); Cost Management de PRO no leído por falta de PIM y PRO cubierto por Azure Monitor, aceptado por quien aprueba.
 
 ## Runs de pipeline
 
