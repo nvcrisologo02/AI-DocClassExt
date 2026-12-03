@@ -1,0 +1,64 @@
+# Puerta 3 (coste) de la release v1.2.0: Cost Management del 02/12 por grupo de recursos, agrupado por ResourceId + Meter (solo filas de Microsoft.CognitiveServices), y metricas de Azure Monitor de los recursos de IA. Consulta 2026-12-03 07:20Z-07:25Z (az rest con la sesion de az CLI; Cost Management Query API 2023-11-01 y Microsoft.Insights/metrics 2023-10-01, Total, cubos de 30 min).
+
+Ventana evaluada (UTC): run 80366 Ejecutar 11:02-12:51 (stage IA 11:24-11:47 valida los analyzers promovidos; stage Verificacion 12:20-12:25 con el smoke 12:22-12:26); golden de PRE 14:03-15:13.
+
+Resultado: PASS.
+- SRBRGPREDOCSAI factura el 02/12 los meters de IA del run, el smoke y la golden: gpt-5.6-luna (deployment gpt-5.6-luna de srbaisrv01predocai) 2,20 M tokens de entrada + 4,16 M leidos de cache + 0,13 M escritos en cache + 0,07 M de salida (0,65 EUR); text-embedding-3-large 1,53 M tokens (0,18 EUR, clasificador por embeddings en modo hibrido); gpt 4.1 glbl 0,62 M de entrada + 64 k de salida (1,32 EUR) y Doc Content Extraction 0,09 k paginas + Std Contextualization 94 k tokens (0,51 EUR): uso interno de Content Understanding en la validacion de analyzers de la stage IA; S0 Pre-built Pages 2,29 k paginas en srbdipredocai (20,84 EUR). Total IA PRE del dia 23,57 EUR (RG 31,08 EUR). El 01/12 el RG no factura IA (0,01 EUR de la zona privada).
+- SRBRGDOCSAIPROD: Cost Management NO leido. La Query API al scope del RG de PRO devuelve 401 RBACAccessDenied tanto con az rest como con curl y token de az CLI (la cuenta solo tiene roles de IA y Key Vault en PRO sin elevacion PIM; el 2026-10-08 la misma consulta paso). La parte de PRO se cubre con Azure Monitor, que es la comprobacion que el criterio de PASS exige para PRO (sin rampa de tokens ni paginas atribuible a la release).
+- PRO sin rampa atribuible a la release: upe48-mm2avmdm-swedencentral 26 llamadas y 373.774 tokens de entrada gpt-4o-mini repartidos entre 08:30Z y 17:30Z (horario laboral), 0 en los cubos del run y del smoke (11:00-12:30) y 2 llamadas / 19.089 tokens en el cubo 15:00 frente a 294 llamadas / 1,14 M tokens de la golden en PRE en ese mismo cubo; gpt-4.1-715420 y text-embedding-3-large de upe48 a 0; srbaisrv-westeurope a 0; srbdiprodocai 91 llamadas / 48 paginas en el dia con la misma forma (0 en 11:00-12:30, 5 llamadas / 2 paginas en el cubo 15:00). El cruce con DocumentoEjecuciones de PRO por franja (como en la v1.1.0) no se ha hecho: la lectura de la BD de PRO la bloqueo el clasificador del modo auto en esta sesion.
+- Cuadre Cost Management vs Azure Monitor en PRE: gpt-5.6-luna 2,20 + 4,16 + 0,13 = 6,49 M facturados frente a 6.496.002 ProcessedPromptTokens y 0,07 M frente a 72.281 GeneratedTokens; gpt-4.1-715420 417,52 k + 202,37 k = 619,89 k frente a 619.892 y 63,58 k frente a 63.578; text-embedding-3-large-030358 1.526,32 k frente a 1.526.319; srbaisrv02predocai gpt-4.1-892749 16,36 k + 4,35 k = 20,71 k frente a 20.716 y embeddings 0,57 k frente a 566 (smoke); srbdipredocai 2,29 k paginas frente a 2.288 ProcessedPages.
+- Referencia: la misma golden costo 3,04 EUR de tokens con gpt-4.1-mini en la v1.0.0 (2026-10-07) y 0,65 EUR con gpt-5.6-luna en esta release; las paginas de DI son las mismas (2,31 k frente a 2,29 k).
+
+=== Cost Management ===
+subPre=a4f6b357-8f13-4488-9ee8-b9f635426f91 subPro=647c7246-54bc-4d31-b909-431cacf03272 periodo=2026-12-01..2026-12-03 consulta=2026-12-03T07:20:31Z
+--- SRBRGPREDOCSAI: 125 filas; columnas: Cost, UsageQuantity, UsageDate, ResourceId, Meter, Currency (UsageQuantity en millares de tokens o paginas, salvo los meters «1M Tokens» de luna, en millones)
+  20261201 privatelink.cognitiveservices.azure.com Private Zone                                  cost=   0,0147 usage=        0,03
+  20261202 srbaisrv01predocai             5.6 luna ShortCo Cd Inp Std DZ 1M Tokens      cost=   0,0834 usage=        4,16
+  20261202 srbaisrv01predocai             5.6 luna ShortCo Cd Wr Std DZ 1M Tokens       cost=   0,0332 usage=        0,13
+  20261202 srbaisrv01predocai             5.6 luna ShortCo Inp Std DZ 1M Tokens         cost=   0,4417 usage=        2,20
+  20261202 srbaisrv01predocai             5.6 luna ShortCo Opt Std DZ 1M Tokens         cost=   0,0870 usage=        0,07
+  20261202 srbaisrv01predocai             Doc Content Extraction Standard Pages         cost=   0,4284 usage=        0,09
+  20261202 srbaisrv01predocai             Std Contextualization Tokens                  cost=   0,0857 usage=       94,00
+  20261202 srbaisrv01predocai             gpt 4.1 Inp glbl Tokens                       cost=   0,7612 usage=      417,52
+  20261202 srbaisrv01predocai             gpt 4.1 Outp glbl Tokens                      cost=   0,4636 usage=       63,58
+  20261202 srbaisrv01predocai             gpt 4.1 cached Inp glbl Tokens                cost=   0,0922 usage=      202,37
+  20261202 srbaisrv01predocai             text-embedding-3-large-glbl Tokens            cost=   0,1809 usage=     1526,32
+  20261202 srbaisrv02predocai             Doc Content Extraction Standard Pages         cost=   0,0091 usage=        0,00
+  20261202 srbaisrv02predocai             Std Contextualization Tokens                  cost=   0,0018 usage=        2,00
+  20261202 srbaisrv02predocai             gpt 4.1 Inp glbl Tokens                       cost=   0,0298 usage=       16,36
+  20261202 srbaisrv02predocai             gpt 4.1 Outp glbl Tokens                      cost=   0,0091 usage=        1,25
+  20261202 srbaisrv02predocai             gpt 4.1 cached Inp glbl Tokens                cost=   0,0020 usage=        4,35
+  20261202 srbaisrv02predocai             text-embedding-3-large-glbl Tokens            cost=   0,0001 usage=        0,57
+  20261202 srbdipredocai                  S0 Pre-built Pages                            cost=  20,8377 usage=        2,29
+  20261202 srbdipredocai                  S0 pages for doc classifier                   cost=   0,0055 usage=        0,00
+  20261202 privatelink.cognitiveservices.azure.com Private Zone                                  cost=   0,0141 usage=        0,03
+  20261201: Total RG=7,9432  IA=0,0147  otros=7,9285 (48 filas)
+  20261202: Total RG=31,0840  IA=23,5665  otros=7,5175 (77 filas)
+--- SRBRGDOCSAIPROD: no leido. POST .../resourceGroups/SRBRGDOCSAIPROD/providers/Microsoft.CostManagement/query?api-version=2023-11-01 -> 401 {"error":{"code":"RBACAccessDenied","message":"The client does not have authorization to perform action. Request ID: NoHttpContext"}} (az rest 07:21:28Z y curl --ssl-no-revoke con token de az CLI 07:23:19Z). az resource list sobre el RG: AuthorizationFailed (Microsoft.Resources/subscriptions/resourcegroups/read). Repetir con PIM activo si se quiere la factura de PRO.
+
+=== Metricas de Azure Monitor, 2026-12-02 00:00Z-24:00Z, Total, cubos de 30 min (solo cubos con valor; TotalCalls no admite la dimension ModelDeploymentName) ===
+--- PRE
+  srbaisrv01predocai             TotalCalls                                                              total=       1.804  11:30=229 12:00=12 14:00=607 14:30=662 15:00=294
+  srbaisrv01predocai             ProcessedPromptTokens  modeldeploymentname=gpt-5.6-luna total=   6.496.002  12:00=20766 14:00=2759042 14:30=2579771 15:00=1136423
+  srbaisrv01predocai             ProcessedPromptTokens  modeldeploymentname=text-embedding-3-large-030358 total=   1.526.319  11:30=80030 12:00=1553 14:00=521114 14:30=563869 15:00=359753
+  srbaisrv01predocai             ProcessedPromptTokens  modeldeploymentname=gpt-4.1-715420 total=     619.892  11:30=619892
+  srbaisrv01predocai             GeneratedTokens        modeldeploymentname=gpt-5.6-luna total=      72.281  12:00=1696 14:00=31802 14:30=27438 15:00=11345
+  srbaisrv01predocai             GeneratedTokens        modeldeploymentname=gpt-4.1-715420 total=      63.578  11:30=63578
+  srbaisrv02predocai             TotalCalls                                                              total=          17  11:30=3 12:00=14
+  srbaisrv02predocai             ProcessedPromptTokens  modeldeploymentname=gpt-4.1-892749 total=      20.716  12:00=20716
+  srbaisrv02predocai             ProcessedPromptTokens  modeldeploymentname=text-embedding-3-large-010650 total=         566  12:00=566
+  srbaisrv02predocai             GeneratedTokens        modeldeploymentname=gpt-4.1-892749 total=       1.252  12:00=1252
+  srbdipredocai                  TotalCalls                                                              total=       4.263  11:30=1 12:00=35 14:00=1562 14:30=1845 15:00=820
+  srbdipredocai                  ProcessedPages                                                          total=       2.288  12:00=11 14:00=712 14:30=1032 15:00=533
+--- PRO
+  upe48-mm2avmdm-swedencentral   TotalCalls                                                              total=          26  08:30=2 10:00=4 10:30=4 15:00=2 15:30=6 16:30=4 17:00=4
+  upe48-mm2avmdm-swedencentral   ProcessedPromptTokens  modeldeploymentname=gpt-4o-mini total=     373.774  08:30=19139 10:00=45418 10:30=33893 15:00=19089 15:30=170029 16:30=41052 17:00=45154
+  upe48-mm2avmdm-swedencentral   ProcessedPromptTokens  modeldeploymentname=text-embedding-3-large-030358 total=           0  
+  upe48-mm2avmdm-swedencentral   ProcessedPromptTokens  modeldeploymentname=gpt-4.1-715420 total=           0  
+  upe48-mm2avmdm-swedencentral   GeneratedTokens        modeldeploymentname=gpt-4o-mini total=       3.651  08:30=222 10:00=579 10:30=485 15:00=256 15:30=839 16:30=595 17:00=675
+  upe48-mm2avmdm-swedencentral   GeneratedTokens        modeldeploymentname=gpt-4.1-715420 total=           0  
+  srbaisrv-westeurope            TotalCalls                                                              total=           0  
+  srbaisrv-westeurope            ProcessedPromptTokens  modeldeploymentname=gpt-4.1-892749 total=           0  
+  srbaisrv-westeurope            ProcessedPromptTokens  modeldeploymentname=text-embedding-3-large-010650 total=           0  
+  srbdiprodocai                  TotalCalls                                                              total=          91  08:30=12 10:00=14 10:30=17 15:00=5 15:30=7 16:30=16 17:00=20
+  srbdiprodocai                  ProcessedPages                                                          total=          48  08:30=3 10:00=11 10:30=3 15:00=2 15:30=17 16:30=6 17:00=6
