@@ -3,7 +3,12 @@
    (AB#101605 / Task AB#101607): comu.46 y cncv.58
 
    DESTINO : srbsqldevdocai.database.windows.net / DocumentIA (solo DEV).
-   PRE/PRO : fuera de alcance; pendiente anotado en el PBI.
+   PRE/PRO : no se ejecuta a mano. Las dos tipologias llegan con el alta por
+             clave natural de la etapa ConfigSeed del pipeline 832 (AB#101075),
+             que toma DEV como origen. En cambio, la ampliacion de TDN2_Prompt
+             (update-tdn2-prompts-ab101605.sql) NO viaja por ConfigSeed: las
+             filas de CatalogoTdn1 ya existen en PRE/PRO y necesita un script
+             por entorno regenerado contra sus prompts. Pendiente en el PBI.
 
    TDN2 (2): COMU-46 "Posesion activo: gestiones extrajudiciales desalojo"
              (cuadro GDC: AI-02-COMU-46, 6.256 ficheros) y
