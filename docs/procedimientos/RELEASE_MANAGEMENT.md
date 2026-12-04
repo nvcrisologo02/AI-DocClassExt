@@ -26,7 +26,14 @@ plataforma (alta del SPN en la BD antes de 2.1, cuota o roles en 2.4) lo dicen e
    usa como referencia y evidencia, y en PRE y PRO solo se aplican los seeds propios de la
    release (2.3 y 4.3) o las altas por clave natural del pipeline 832 con
    `applyMissingConfig` (ADR-005): solo filas que faltan en el destino, sin `Id`, nunca
-   actualiza ni borra.
+   actualiza ni borra. Fuera de una release, esas mismas altas pueden aplicarse a mano con
+   los tres scripts que componen ConfigSeed/ConfigApply, limitadas a tablas
+   (`scripts/ai/export-config-release.ps1` del destino, `scripts/database/diff-config-exports.py
+   --emit-inserts` con solo las claves `Tabla=Columna` que se quieran y
+   `scripts/ai/apply-config-altas.ps1` con token de Entra y copia `__bak`), sin ejecutar la
+   etapa de artefactos de IA del 832; así se alinearon las tipologías de PRE y PRO el
+   2026-12-04 (AB#101608). Las actualizaciones de filas existentes (por ejemplo
+   `CatalogoTdn1.TDN2_Prompt`) siguen necesitando un script SQL propio por entorno.
 
 Acceso a SQL: `sqlcmd -G` falla por MFA en este entorno. Las consultas de los pasos (0.5, 4.1 y
 las comprobaciones de 2.4.5) se lanzan con `pwsh ./scripts/database/query-sql.ps1 -Server <servidor> -Query "<consulta>"`,
