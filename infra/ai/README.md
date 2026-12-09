@@ -301,10 +301,21 @@ ARM y compara uno a uno:
   deployment, espera a que ARM devuelva 404, PUT con el mismo nombre y el SKU
   declarado y sondeo hasta `Succeeded` → `recreated`. El servicio no permite
   cambiar el SKU in situ, de ahí el corte de unos segundos por deployment.
-  Si el PUT nuevo falla, el script vuelve a crear el deployment con el SKU y
-  la capacidad que tenía (`rolled-back`, cuenta como fallo y sale con 1). Las
-  diferencias de modelo, versión o capacidad siguen siendo `differs` aunque
-  se pase el switch;
+  El PUT nuevo conserva `raiPolicyName` y `versionUpgradeOption` del
+  deployment borrado (en PRO los `text-embedding-3-large-*` llevan
+  `NoAutoUpgrade`); antes de ejecutar en PRE o PRO conviene volcar el JSON
+  completo de cada deployment y compararlo después. Si el PUT nuevo es
+  rechazado o acaba en `Failed`, el script vuelve a crear el deployment con el
+  SKU, la capacidad y esas propiedades anteriores (`rolled-back`, cuenta como
+  fallo y sale con 1); si la restauración tampoco termina en `Succeeded`, la
+  acción es `rollback-failed` (sale con 1) y la cuenta se ha quedado sin el
+  deployment: hay que recrearlo a mano o volver a lanzar el script sin el
+  switch, que lo hará como `create`. Si el PUT nuevo queda en `Creating` más
+  de `-TimeoutMinutes`, o si el 404 tras el DELETE no llega en ese plazo, la
+  acción es `timeout` (sale con 1) y no se intenta ninguna vuelta atrás:
+  comprobar el estado en el portal antes de repetir. Las diferencias de
+  modelo, versión o capacidad siguen siendo `differs` aunque se pase el
+  switch;
 - existe en la cuenta y no está en el fichero → `unmanaged`: se lista y
   **nunca se borra**.
 

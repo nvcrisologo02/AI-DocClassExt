@@ -89,3 +89,42 @@ Describe 'Wait-DeploymentDeleted' {
         Wait-DeploymentDeleted -Url 'u' -Token 't' -Deadline (Get-Date).AddSeconds(-1) -PollSeconds 0 -Get $get | Should -BeFalse
     }
 }
+
+Describe 'New-DeploymentBody con propiedades del deployment anterior' {
+    It 'copia raiPolicyName y versionUpgradeOption cuando se pasan' {
+        $b = New-DeploymentBody -Sku 'DataZoneStandard' -Capacity 150 -Model 'text-embedding-3-large' -Version '1' -RaiPolicyName 'Microsoft.DefaultV2' -VersionUpgradeOption 'NoAutoUpgrade'
+        $b.properties.raiPolicyName | Should -Be 'Microsoft.DefaultV2'
+        $b.properties.versionUpgradeOption | Should -Be 'NoAutoUpgrade'
+    }
+    It 'no incluye esas claves cuando no se pasan' {
+        $b = New-DeploymentBody -Sku 'DataZoneStandard' -Capacity 150 -Model 'gpt-4.1' -Version '2025-04-14'
+        $b.properties.ContainsKey('raiPolicyName') | Should -BeFalse
+        $b.properties.ContainsKey('versionUpgradeOption') | Should -BeFalse
+    }
+}
+
+Describe 'Resolve-RecreateOutcome' {
+    It 'PUT nuevo succeeded es recreated y no pide vuelta atras' {
+        $r = Resolve-RecreateOutcome -PutResult 'succeeded'
+        $r.Action | Should -Be 'recreated'
+        $r.Rollback | Should -BeFalse
+    }
+    It 'PUT nuevo timeout es timeout y no pide vuelta atras' {
+        $r = Resolve-RecreateOutcome -PutResult 'timeout'
+        $r.Action | Should -Be 'timeout'
+        $r.Rollback | Should -BeFalse
+    }
+    It 'PUT nuevo failed pide vuelta atras' {
+        $r = Resolve-RecreateOutcome -PutResult 'failed'
+        $r.Rollback | Should -BeTrue
+    }
+    It 'failed con restauracion succeeded es rolled-back' {
+        (Resolve-RecreateOutcome -PutResult 'failed' -RollbackResult 'succeeded').Action | Should -Be 'rolled-back'
+    }
+    It 'failed con restauracion failed es rollback-failed' {
+        (Resolve-RecreateOutcome -PutResult 'failed' -RollbackResult 'failed').Action | Should -Be 'rollback-failed'
+    }
+    It 'failed con restauracion timeout es rollback-failed' {
+        (Resolve-RecreateOutcome -PutResult 'failed' -RollbackResult 'timeout').Action | Should -Be 'rollback-failed'
+    }
+}

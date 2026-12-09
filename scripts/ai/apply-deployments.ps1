@@ -27,12 +27,22 @@
            - existe y SOLO difiere el SKU, con -RecreateOnSkuChange
                                   -> recreate: DELETE, espera al 404 del GET,
                                      PUT con la definicion declarada y sondeo
-                                     hasta Succeeded ("recreated"). Si el PUT
-                                     falla (p. ej. InsufficientQuota), vuelve a
-                                     crear el deployment con el SKU y capacidad
-                                     anteriores ("rolled-back", exit 1). Hay un
-                                     corte de servicio del deployment entre el
-                                     DELETE y el Succeeded del PUT.
+                                     hasta Succeeded ("recreated"). El PUT
+                                     conserva raiPolicyName y
+                                     versionUpgradeOption del deployment
+                                     borrado. Si el PUT es rechazado o acaba en
+                                     Failed (p. ej. InsufficientQuota), vuelve a
+                                     crear el deployment con el SKU, capacidad y
+                                     propiedades anteriores ("rolled-back",
+                                     exit 1); si esa restauracion tampoco
+                                     termina en Succeeded, "rollback-failed"
+                                     (exit 1): la cuenta se ha quedado sin el
+                                     deployment y hay que recrearlo a mano. Si
+                                     el PUT nuevo queda en Creating mas de
+                                     -TimeoutMinutes, "timeout" (exit 1) sin
+                                     vuelta atras: comprobar en el portal. Hay
+                                     un corte de servicio del deployment entre
+                                     el DELETE y el Succeeded del PUT.
       4. Los deployments de la cuenta que no estan en el fichero se listan
          como "unmanaged" a titulo informativo; nunca se borran.
 
@@ -358,23 +368,43 @@ foreach ($accountName in $accountNames) {
                     break
                 }
 
-                $outcome = Invoke-DeploymentPut -Url $url -Token $token -Body $desiredBody -Row $row
+                # El PUT nuevo conserva raiPolicyName y versionUpgradeOption del
+                # deployment borrado (en PRO los embeddings llevan NoAutoUpgrade).
+                $keep = @{ RaiPolicyName = [string]$cur.properties.raiPolicyName; VersionUpgradeOption = [string]$cur.properties.versionUpgradeOption }
+                $recreateBody = New-DeploymentBody -Sku $d.sku -Capacity ([int]$d.capacity) -Model $d.model -Version ([string]$d.version) @keep
+                $outcome = Invoke-DeploymentPut -Url $url -Token $token -Body $recreateBody -Row $row
                 $sw.Stop()
-                if ($outcome -eq 'succeeded') {
+                $final = Resolve-RecreateOutcome -PutResult $outcome
+                if ($final.Action -eq 'recreated') {
                     $row.Action = 'recreated'
                     Write-Host "  recreated $($d.name)  en $([int]$sw.Elapsed.TotalSeconds) s" -ForegroundColor Green
                     break
                 }
+                if (-not $final.Rollback) {
+                    # timeout: el PUT fue aceptado y el deployment puede seguir en
+                    # Creating; no se hace PUT encima. Comprobar en el portal.
+                    $row.Action = 'timeout'
+                    $row.Detail = "PUT $($d.sku) aceptado pero sin terminar ($($row.Detail)); no se intenta la vuelta atras, comprobar en el portal"
+                    Write-Host "  timeout   $($d.name)  $($row.Detail)" -ForegroundColor DarkYellow
+                    break
+                }
 
-                # Vuelta atras: el deployment ya no existe y el PUT nuevo no ha
-                # cuajado; se restaura con el SKU y la capacidad anteriores.
+                # Vuelta atras: el deployment ya no existe y el PUT nuevo ha sido
+                # rechazado o ha fallado; se restaura con el SKU, la capacidad y las
+                # propiedades anteriores.
                 $err = $row.Detail
                 $row.Detail = ''
-                $previousBody = New-DeploymentBody -Sku $cur.sku.name -Capacity ([int]$cur.sku.capacity) -Model $cur.properties.model.name -Version ([string]$cur.properties.model.version)
+                $previousBody = New-DeploymentBody -Sku $cur.sku.name -Capacity ([int]$cur.sku.capacity) -Model $cur.properties.model.name -Version ([string]$cur.properties.model.version) @keep
                 $rollback = Invoke-DeploymentPut -Url $url -Token $token -Body $previousBody -Row $row
-                $row.Action = 'rolled-back'
-                $row.Detail = "PUT $($d.sku) fallo ($err); restaurado $(Format-Existing $cur): $rollback$(if ($rollback -ne 'succeeded') { " ($($row.Detail))" })"
-                Write-Host "  rolled-back $($d.name)  $($row.Detail)" -ForegroundColor Red
+                $final = Resolve-RecreateOutcome -PutResult $outcome -RollbackResult $rollback
+                $row.Action = $final.Action
+                if ($final.Action -eq 'rolled-back') {
+                    $row.Detail = "PUT $($d.sku) fallo ($err); restaurado $(Format-Existing $cur)"
+                    Write-Host "  rolled-back $($d.name)  $($row.Detail)" -ForegroundColor Red
+                } else {
+                    $row.Detail = "PUT $($d.sku) fallo ($err) y la restauracion de $(Format-Existing $cur) acabo en $rollback ($($row.Detail)); LA CUENTA SE HA QUEDADO SIN EL DEPLOYMENT: recrearlo a mano (az cognitiveservices account deployment create) o volver a lanzar el script sin -RecreateOnSkuChange"
+                    Write-Host "  rollback-failed $($d.name)  $($row.Detail)" -ForegroundColor Red
+                }
             }
         }
         $results.Add([pscustomobject]$row)
@@ -395,7 +425,7 @@ Write-Host ""
 Write-Host "== resumen ==" -ForegroundColor Cyan
 $results | Format-Table -AutoSize | Out-String -Width 220 | Write-Host
 
-$failed = @($results | Where-Object { $_.Action -in 'failed', 'timeout', 'rolled-back' })
+$failed = @($results | Where-Object { $_.Action -in 'failed', 'timeout', 'rolled-back', 'rollback-failed' })
 $differs = @($results | Where-Object Action -eq 'differs')
 $recreated = @($results | Where-Object Action -eq 'recreated')
 if ($differs.Count) {
