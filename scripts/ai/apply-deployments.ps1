@@ -3,8 +3,9 @@
 .SYNOPSIS
     Aplica de forma idempotente los deployments de modelo declarados en
     infra/ai/deployments.<env>.json sobre las cuentas OpenAI/Foundry del
-    entorno: crea los que faltan y nunca borra, renombra ni modifica los que
-    ya existen.
+    entorno: crea los que faltan y no borra, renombra ni modifica los que ya
+    existen, salvo con -RecreateOnSkuChange, que recrea con el mismo nombre
+    los que solo difieren en el SKU.
 
 .DESCRIPTION
     Es el paso 2 ("Deployments") del flujo de infra/ai/README.md. Para cada
@@ -23,6 +24,15 @@
            - existe y difiere     -> differs: se informa y NO se toca; alinear a
                                      mano o cambiar el fichero (nunca se hace
                                      PUT sobre uno existente).
+           - existe y SOLO difiere el SKU, con -RecreateOnSkuChange
+                                  -> recreate: DELETE, espera al 404 del GET,
+                                     PUT con la definicion declarada y sondeo
+                                     hasta Succeeded ("recreated"). Si el PUT
+                                     falla (p. ej. InsufficientQuota), vuelve a
+                                     crear el deployment con el SKU y capacidad
+                                     anteriores ("rolled-back", exit 1). Hay un
+                                     corte de servicio del deployment entre el
+                                     DELETE y el Succeeded del PUT.
       4. Los deployments de la cuenta que no estan en el fichero se listan
          como "unmanaged" a titulo informativo; nunca se borran.
 
@@ -50,6 +60,10 @@
     Solo GET y el plan de lo que haria; no crea nada. Alias funcional: -WhatIf.
 .PARAMETER WhatIf
     Alias de -DryRun.
+.PARAMETER RecreateOnSkuChange
+    Recrea (DELETE + PUT, mismo nombre) los deployments existentes cuya unica
+    diferencia con el fichero es el SKU; el resto de diferencias siguen siendo
+    "differs". Con -DryRun se muestra "recreate (dry-run)" sin tocar nada.
 .PARAMETER TimeoutMinutes
     Tiempo maximo de sondeo por deployment. Por defecto 10.
 .PARAMETER PollSeconds
@@ -62,12 +76,15 @@
     pwsh scripts/ai/apply-deployments.ps1 -Environment dev
 .EXAMPLE
     pwsh scripts/ai/apply-deployments.ps1 -Environment pre -Account srbaisrv01predocai -DryRun
+.EXAMPLE
+    pwsh scripts/ai/apply-deployments.ps1 -Environment dev -RecreateOnSkuChange -Account srbaisrv02devdocai
 #>
 param(
     [Parameter(Mandatory)][ValidateSet('dev', 'pre')][string]$Environment,
     [string[]]$Account,
     [switch]$DryRun,
     [switch]$WhatIf,
+    [switch]$RecreateOnSkuChange,
     [int]$TimeoutMinutes = 10,
     [int]$PollSeconds = 5,
     [string]$ApiVersion = '2025-06-01'
@@ -164,15 +181,43 @@ function Get-DeploymentUrl {
     return "$armBase$path`?api-version=$ApiVersion"
 }
 
-function Get-DeploymentDiff {
-    # Claves en las que el deployment existente difiere del declarado.
-    param($Existing, $Desired)
-    $diff = @()
-    if ($Existing.properties.model.name -ne $Desired.model) { $diff += 'model' }
-    if ([string]$Existing.properties.model.version -ne [string]$Desired.version) { $diff += 'version' }
-    if ($Existing.sku.name -ne $Desired.sku) { $diff += 'sku' }
-    if ([int]$Existing.sku.capacity -ne [int]$Desired.capacity) { $diff += 'capacity' }
-    return $diff
+# Decision por deployment (Get-DeploymentDiff, Resolve-DeploymentAction),
+# cuerpo del PUT (New-DeploymentBody) y espera al borrado (Wait-DeploymentDeleted).
+. $PSScriptRoot/lib/deployment-action.ps1
+
+function Invoke-DeploymentPut {
+    # PUT del deployment y sondeo del provisioningState hasta Succeeded, un
+    # estado fallido o -TimeoutMinutes. Rellena $Row.State y $Row.Detail y
+    # devuelve 'succeeded', 'failed' o 'timeout'.
+    param(
+        [Parameter(Mandatory)][string]$Url,
+        [Parameter(Mandatory)][string]$Token,
+        [Parameter(Mandatory)][hashtable]$Body,
+        [Parameter(Mandatory)]$Row
+    )
+    $put = Invoke-Arm -Method PUT -Url $Url -Token $Token -Body $Body
+    if ($put.Status -notin 200, 201, 202) {
+        $Row.Detail = Get-ArmErrorText $put
+        return 'failed'
+    }
+    $state = [string]$put.Content.properties.provisioningState
+    $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
+    while ($state.ToLowerInvariant() -in $runningStates -or -not $state) {
+        if ((Get-Date) -gt $deadline) { break }
+        Start-Sleep -Seconds $PollSeconds
+        $get = Invoke-Arm -Method GET -Url $Url -Token $Token
+        if ($get.Status -ne 200) { $Row.Detail = Get-ArmErrorText $get; break }
+        $state = [string]$get.Content.properties.provisioningState
+    }
+    $Row.State = $state
+    $lower = $state.ToLowerInvariant()
+    if ($lower -eq 'succeeded') { return 'succeeded' }
+    if ($lower -in $failedStates) {
+        if (-not $Row.Detail) { $Row.Detail = "provisioningState $state" }
+        return 'failed'
+    }
+    if (-not $Row.Detail) { $Row.Detail = "provisioningState '$state' tras $TimeoutMinutes min; revisar en el portal" }
+    return 'timeout'
 }
 
 function Format-Desired {
@@ -258,67 +303,79 @@ foreach ($accountName in $accountNames) {
     foreach ($d in @($desired.accounts.$accountName)) {
         $row = [ordered]@{ Account = $accountName; Deployment = $d.name; Desired = (Format-Desired $d); Action = ''; State = ''; Detail = '' }
         $cur = $existingByName[$d.name]
-        if ($cur) {
-            $diff = Get-DeploymentDiff -Existing $cur -Desired $d
-            $row.State = $cur.properties.provisioningState
-            if ($diff.Count -eq 0) {
+        $decision = Resolve-DeploymentAction -Existing $cur -Desired $d -RecreateOnSkuChange:$RecreateOnSkuChange
+        $url = Get-DeploymentUrl -Scope $scope -AccountName $accountName -DeploymentName $d.name
+        $desiredBody = New-DeploymentBody -Sku $d.sku -Capacity ([int]$d.capacity) -Model $d.model -Version ([string]$d.version)
+
+        switch ($decision.Action) {
+            'ok' {
+                $row.State = $cur.properties.provisioningState
                 $row.Action = 'ok'
                 Write-Host "  ok        $($d.name)  ($(Format-Desired $d))"
-            } else {
-                $row.Action = 'differs'
-                $row.Detail = "existente: $(Format-Existing $cur); difiere en $($diff -join ', ')"
-                Write-Host "  differs   $($d.name)  declarado $(Format-Desired $d) / existente $(Format-Existing $cur) [$($diff -join ', ')]; no se modifica" -ForegroundColor DarkYellow
             }
-            $results.Add([pscustomobject]$row)
-            continue
-        }
+            'differs' {
+                $row.State = $cur.properties.provisioningState
+                $row.Action = 'differs'
+                $row.Detail = "existente: $(Format-Existing $cur); difiere en $($decision.Diff -join ', ')"
+                Write-Host "  differs   $($d.name)  declarado $(Format-Desired $d) / existente $(Format-Existing $cur) [$($decision.Diff -join ', ')]; no se modifica" -ForegroundColor DarkYellow
+            }
+            'create' {
+                Write-Host "  create    $($d.name)  ($(Format-Desired $d))" -ForegroundColor Green
+                if ($isDryRun) { $row.Action = 'create (dry-run)'; break }
 
-        Write-Host "  create    $($d.name)  ($(Format-Desired $d))" -ForegroundColor Green
-        if ($isDryRun) {
-            $row.Action = 'create (dry-run)'
-            $results.Add([pscustomobject]$row)
-            continue
-        }
+                $sw = [Diagnostics.Stopwatch]::StartNew()
+                $outcome = Invoke-DeploymentPut -Url $url -Token $token -Body $desiredBody -Row $row
+                $sw.Stop()
+                if ($outcome -eq 'succeeded') {
+                    $row.Action = 'created'
+                    Write-Host "  created   $($d.name)  en $([int]$sw.Elapsed.TotalSeconds) s" -ForegroundColor Green
+                } elseif ($outcome -eq 'failed') {
+                    $row.Action = 'failed'
+                    Write-Host "  failed    $($d.name)  $($row.Detail)" -ForegroundColor Red
+                } else {
+                    $row.Action = 'timeout'
+                    Write-Host "  timeout   $($d.name)  $($row.Detail)" -ForegroundColor DarkYellow
+                }
+            }
+            'recreate' {
+                $row.State = $cur.properties.provisioningState
+                Write-Host "  recreate  $($d.name)  $(Format-Existing $cur) -> $(Format-Desired $d)" -ForegroundColor Green
+                if ($isDryRun) { $row.Action = 'recreate (dry-run)'; break }
 
-        $body = @{
-            sku        = @{ name = $d.sku; capacity = [int]$d.capacity }
-            properties = @{ model = @{ format = 'OpenAI'; name = $d.model; version = [string]$d.version } }
-        }
-        $url = Get-DeploymentUrl -Scope $scope -AccountName $accountName -DeploymentName $d.name
-        $sw = [Diagnostics.Stopwatch]::StartNew()
-        $put = Invoke-Arm -Method PUT -Url $url -Token $token -Body $body
-        if ($put.Status -notin 200, 201, 202) {
-            $row.Action = 'failed'
-            $row.Detail = Get-ArmErrorText $put
-            Write-Host "  failed    $($d.name)  $($row.Detail)" -ForegroundColor Red
-            $results.Add([pscustomobject]$row)
-            continue
-        }
+                $sw = [Diagnostics.Stopwatch]::StartNew()
+                $del = Invoke-Arm -Method DELETE -Url $url -Token $token
+                if ($del.Status -notin 200, 202, 204) {
+                    $row.Action = 'failed'
+                    $row.Detail = "DELETE: $(Get-ArmErrorText $del)"
+                    Write-Host "  failed    $($d.name)  $($row.Detail)" -ForegroundColor Red
+                    break
+                }
+                $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
+                if (-not (Wait-DeploymentDeleted -Url $url -Token $token -Deadline $deadline -PollSeconds $PollSeconds)) {
+                    $row.Action = 'timeout'
+                    $row.Detail = "el deployment sigue presente $TimeoutMinutes min despues del DELETE; no se hace PUT, revisar en el portal"
+                    Write-Host "  timeout   $($d.name)  $($row.Detail)" -ForegroundColor DarkYellow
+                    break
+                }
 
-        # Sondeo del provisioningState del propio recurso.
-        $state = [string]$put.Content.properties.provisioningState
-        $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
-        while ($state.ToLowerInvariant() -in $runningStates -or -not $state) {
-            if ((Get-Date) -gt $deadline) { break }
-            Start-Sleep -Seconds $PollSeconds
-            $get = Invoke-Arm -Method GET -Url $url -Token $token
-            if ($get.Status -ne 200) { $row.Detail = Get-ArmErrorText $get; break }
-            $state = [string]$get.Content.properties.provisioningState
-        }
-        $sw.Stop()
-        $row.State = $state
-        $lower = $state.ToLowerInvariant()
-        if ($lower -eq 'succeeded') {
-            $row.Action = 'created'
-            Write-Host "  created   $($d.name)  en $([int]$sw.Elapsed.TotalSeconds) s" -ForegroundColor Green
-        } elseif ($lower -in $failedStates) {
-            $row.Action = 'failed'
-            if (-not $row.Detail) { $row.Detail = "provisioningState $state" }
-            Write-Host "  failed    $($d.name)  $($row.Detail)" -ForegroundColor Red
-        } else {
-            $row.Action = 'timeout'
-            if (-not $row.Detail) { $row.Detail = "provisioningState '$state' tras $TimeoutMinutes min; revisar en el portal" }
-            Write-Host "  timeout   $($d.name)  $($row.Detail)" -ForegroundColor DarkYellow
+                $outcome = Invoke-DeploymentPut -Url $url -Token $token -Body $desiredBody -Row $row
+                $sw.Stop()
+                if ($outcome -eq 'succeeded') {
+                    $row.Action = 'recreated'
+                    Write-Host "  recreated $($d.name)  en $([int]$sw.Elapsed.TotalSeconds) s" -ForegroundColor Green
+                    break
+                }
+
+                # Vuelta atras: el deployment ya no existe y el PUT nuevo no ha
+                # cuajado; se restaura con el SKU y la capacidad anteriores.
+                $err = $row.Detail
+                $row.Detail = ''
+                $previousBody = New-DeploymentBody -Sku $cur.sku.name -Capacity ([int]$cur.sku.capacity) -Model $cur.properties.model.name -Version ([string]$cur.properties.model.version)
+                $rollback = Invoke-DeploymentPut -Url $url -Token $token -Body $previousBody -Row $row
+                $row.Action = 'rolled-back'
+                $row.Detail = "PUT $($d.sku) fallo ($err); restaurado $(Format-Existing $cur): $rollback$(if ($rollback -ne 'succeeded') { " ($($row.Detail))" })"
+                Write-Host "  rolled-back $($d.name)  $($row.Detail)" -ForegroundColor Red
+            }
         }
         $results.Add([pscustomobject]$row)
     }
@@ -338,10 +395,15 @@ Write-Host ""
 Write-Host "== resumen ==" -ForegroundColor Cyan
 $results | Format-Table -AutoSize | Out-String -Width 220 | Write-Host
 
-$failed = @($results | Where-Object { $_.Action -in 'failed', 'timeout' })
+$failed = @($results | Where-Object { $_.Action -in 'failed', 'timeout', 'rolled-back' })
 $differs = @($results | Where-Object Action -eq 'differs')
+$recreated = @($results | Where-Object Action -eq 'recreated')
 if ($differs.Count) {
-    Write-Host "$($differs.Count) deployment(s) existen con otra definicion; este script no los modifica." -ForegroundColor DarkYellow
+    $hint = if ($RecreateOnSkuChange) { 'difieren en algo mas que el SKU' } else { 'este script no los modifica (ver -RecreateOnSkuChange si solo difiere el SKU)' }
+    Write-Host "$($differs.Count) deployment(s) existen con otra definicion; $hint." -ForegroundColor DarkYellow
+}
+if ($recreated.Count) {
+    Write-Host "$($recreated.Count) deployment(s) recreados con el SKU declarado." -ForegroundColor Green
 }
 if ($failed.Count) {
     Write-Host "$($failed.Count) deployment(s) fallidos o sin terminar." -ForegroundColor Red

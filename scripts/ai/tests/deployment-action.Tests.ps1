@@ -71,3 +71,21 @@ Describe 'New-DeploymentBody' {
         $b.properties.model.version | Should -Be '2025-04-14'
     }
 }
+
+Describe 'Wait-DeploymentDeleted' {
+    It 'devuelve true cuando el GET pasa a 404 antes del plazo' {
+        $script:calls = 0
+        $get = {
+            param($u, $t)
+            $script:calls++
+            [pscustomobject]@{ Status = $(if ($script:calls -lt 3) { 200 } else { 404 }) }
+        }
+        Wait-DeploymentDeleted -Url 'u' -Token 't' -Deadline (Get-Date).AddSeconds(30) -PollSeconds 0 -Get $get | Should -BeTrue
+        $script:calls | Should -Be 3
+    }
+
+    It 'devuelve false si el plazo vence con el deployment aun presente' {
+        $get = { param($u, $t) [pscustomobject]@{ Status = 200 } }
+        Wait-DeploymentDeleted -Url 'u' -Token 't' -Deadline (Get-Date).AddSeconds(-1) -PollSeconds 0 -Get $get | Should -BeFalse
+    }
+}

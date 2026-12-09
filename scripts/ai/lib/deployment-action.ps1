@@ -13,6 +13,7 @@
       - Resolve-DeploymentAction: create (no existe), ok (identico),
         recreate (solo difiere el sku y se ha pedido -RecreateOnSkuChange)
         o differs (cualquier otra diferencia, o sku distinto sin el switch).
+      - Wait-DeploymentDeleted: espera al 404 del GET tras un DELETE.
       - New-DeploymentBody: cuerpo del PUT de
         Microsoft.CognitiveServices/accounts/<cuenta>/deployments/<nombre>.
 #>
@@ -56,5 +57,24 @@ function New-DeploymentBody {
     return @{
         sku        = @{ name = $Sku; capacity = $Capacity }
         properties = @{ model = @{ format = 'OpenAI'; name = $Model; version = $Version } }
+    }
+}
+
+function Wait-DeploymentDeleted {
+    # Sondea el GET del deployment hasta que devuelve 404 (borrado) o vence el
+    # plazo. -Get recibe (url, token) y devuelve un objeto con Status; por
+    # defecto usa Invoke-Arm del script que carga esta libreria.
+    param(
+        [Parameter(Mandatory)][string]$Url,
+        [Parameter(Mandatory)][string]$Token,
+        [Parameter(Mandatory)][datetime]$Deadline,
+        [int]$PollSeconds = 5,
+        [scriptblock]$Get = { param($u, $t) Invoke-Arm -Method GET -Url $u -Token $t }
+    )
+    while ($true) {
+        $r = & $Get $Url $Token
+        if ([int]$r.Status -eq 404) { return $true }
+        if ((Get-Date) -gt $Deadline) { return $false }
+        if ($PollSeconds -gt 0) { Start-Sleep -Seconds $PollSeconds }
     }
 }
