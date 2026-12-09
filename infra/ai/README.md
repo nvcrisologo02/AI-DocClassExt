@@ -348,8 +348,20 @@ Estado en DEV (2026-12-09, AB#101629): los seis deployments de
 cambiaron). `gpt-4o` (GlobalStandard x250, sin uso ni fila en `ModeloConfigs`)
 se borró a mano con `az rest DELETE`. Una segunda pasada en `-DryRun` deja los
 nueve deployments en `ok` y ninguno `unmanaged`; el smoke e2e de DEV pasó 6/6.
-DEV ya no tiene ningún deployment `GlobalStandard`. PRE y PRO siguen en
-`GlobalStandard` hasta sus PBI de la Feature AB#101628. Estado anterior
+DEV ya no tiene ningún deployment `GlobalStandard`.
+
+Estado en PRE (2026-12-09, AB#101635): mismo procedimiento el mismo día, tras
+integrar en `develop` la versión del script que conserva `raiPolicyName` y
+`versionUpgradeOption`: seis recreaciones de 2 a 6 s (cuenta 02 y después 01),
+`gpt-4o` borrado, defaults de Content Understanding sin cambios, extracción
+directa con `CERA46_v1` correcta, smoke e2e de PRE 6/6 y `-DryRun` final con
+los nueve en `ok`. La
+cuota `DataZoneStandard` de la suscripción de PRE se comprobó antes con la API
+`modelCapacities` (1000 / 6000 / 2000 unidades libres en westeurope para
+gpt-4.1 / gpt-4.1-mini / text-embedding-3-large). PRO sigue en
+`GlobalStandard` hasta su PBI de la Feature AB#101628; `deployments.prod.json`
+es `observed` y el script lo rechaza, así que PRO se hará a mano o por
+Plataforma. Estado anterior
 (2026-09-22): `gpt-5-mini` (DataZoneStandard x50) creado en 5 s; el resto ya
 existía.
 
