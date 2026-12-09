@@ -295,7 +295,16 @@ ARM y compara uno a uno:
   defecto);
 - existe con el mismo modelo, versión, SKU y capacidad → `ok`;
 - existe y difiere → `differs`: se informa y **no se modifica** (alinear a
-  mano o cambiar el fichero; el script nunca hace PUT sobre uno existente);
+  mano o cambiar el fichero; el script nunca hace PUT sobre uno existente).
+  Excepción con `-RecreateOnSkuChange`: si la **única** diferencia es el SKU
+  (mismo modelo, versión y capacidad) la acción pasa a `recreate`: DELETE del
+  deployment, espera a que ARM devuelva 404, PUT con el mismo nombre y el SKU
+  declarado y sondeo hasta `Succeeded` → `recreated`. El servicio no permite
+  cambiar el SKU in situ, de ahí el corte de unos segundos por deployment.
+  Si el PUT nuevo falla, el script vuelve a crear el deployment con el SKU y
+  la capacidad que tenía (`rolled-back`, cuenta como fallo y sale con 1). Las
+  diferencias de modelo, versión o capacidad siguen siendo `differs` aunque
+  se pase el switch;
 - existe en la cuenta y no está en el fichero → `unmanaged`: se lista y
   **nunca se borra**.
 
@@ -315,12 +324,24 @@ Ensayar siempre primero con `-DryRun` (solo lecturas):
 pwsh scripts/ai/apply-deployments.ps1 -Environment dev -DryRun
 pwsh scripts/ai/apply-deployments.ps1 -Environment dev
 pwsh scripts/ai/apply-deployments.ps1 -Environment pre -Account srbaisrv01predocai -DryRun
+# cambio de SKU (p. ej. GlobalStandard -> DataZoneStandard) cuenta a cuenta, con corte breve
+pwsh scripts/ai/apply-deployments.ps1 -Environment dev -RecreateOnSkuChange -Account srbaisrv02devdocai -DryRun
+pwsh scripts/ai/apply-deployments.ps1 -Environment dev -RecreateOnSkuChange -Account srbaisrv02devdocai
 ```
 
-Estado en DEV (2026-09-22): aplicado. `gpt-5-mini` (DataZoneStandard x50)
-se creó en `srbaisrv01devdocai` en 5 s (`Succeeded`); el resto ya existía y
-una segunda pasada en `-DryRun` deja todo en `ok`. `gpt-4o` (GlobalStandard
-x250) existe en esa cuenta sin estar en el fichero y queda como `unmanaged`.
+Estado en DEV (2026-12-09, AB#101629): los seis deployments de
+`gpt-4.1`, `gpt-4.1-mini` y `text-embedding-3-large` de `srbaisrv01devdocai` y
+`srbaisrv02devdocai` se recrearon de `GlobalStandard` a `DataZoneStandard` con
+`-RecreateOnSkuChange`, cuenta a cuenta y con el mismo nombre y capacidad
+(2 a 6 s de corte cada uno; los defaults de Content Understanding no
+cambiaron). `gpt-4o` (GlobalStandard x250, sin uso ni fila en `ModeloConfigs`)
+se borró a mano con `az rest DELETE`. Una segunda pasada en `-DryRun` deja los
+nueve deployments en `ok` y ninguno `unmanaged`; el smoke e2e de DEV pasó 6/6.
+DEV ya no tiene ningún deployment `GlobalStandard`. PRE y PRO siguen en
+`GlobalStandard` hasta sus PBI de la Feature AB#101628. Estado anterior
+(2026-09-22): `gpt-5-mini` (DataZoneStandard x50) creado en 5 s; el resto ya
+existía.
+
 
 ## Reconstruir los analyzers en un entorno
 

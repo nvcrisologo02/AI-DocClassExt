@@ -1,6 +1,6 @@
 # Infraestructura Real Desplegada — DEV / PRE / PRO
 
-> Última revisión: 2026-11-26 (AB#101570, cifra de entidades del `DocumentIADbContext`: 14 con `ReleaseAplicada`). Revisión previa: 2026-11-25 (AB#101553, validación TLS del GDC contra la CA de SAREB; verificada en DEV el 2026-11-25; PRE y PRO con la siguiente release). Revisiones previas: 2026-11-25 (AB#101450, retirada de los app settings heredados sin efecto), 2026-11-22 (AB#101447, contraste con `azure-pipelines*.yml`, `infra/ai/pipeline-variables.yml`, `infra/ai/deployments.*.json` y el código). Lo que no se ha podido comprobar contra Azure en esta revisión se marca como tal.
+> Última revisión: 2026-12-09 (AB#101629, deployments de OpenAI de DEV recreados en `DataZoneStandard` y `gpt-4o` borrado; PRE y PRO siguen en `GlobalStandard`). Revisión previa: 2026-11-26 (AB#101570, cifra de entidades del `DocumentIADbContext`: 14 con `ReleaseAplicada`). Revisión previa: 2026-11-25 (AB#101553, validación TLS del GDC contra la CA de SAREB; verificada en DEV el 2026-11-25; PRE y PRO con la siguiente release). Revisiones previas: 2026-11-25 (AB#101450, retirada de los app settings heredados sin efecto), 2026-11-22 (AB#101447, contraste con `azure-pipelines*.yml`, `infra/ai/pipeline-variables.yml`, `infra/ai/deployments.*.json` y el código). Lo que no se ha podido comprobar contra Azure en esta revisión se marca como tal.
 
 ## 🌐 Modelo multi-entorno
 
@@ -14,7 +14,7 @@ Cada entorno vive en su propia **suscripción** y **resource group**:
 | **Subscription ID** | `8764f9ff-fe37-4c03-bde9-6294622bef6d` | `a4f6b357-8f13-4488-9ee8-b9f635426f91` | `647c7246-54bc-4d31-b909-431cacf03272` |
 | **Service Connection (ADO)** | `AI DocClassExt DEV` | `AI DocClassExt PRE` | `AI DocClassExt PRO` |
 
-> **ℹ️ IA por entorno.** Cada entorno tiene su propio stack de IA: un Document Intelligence (`srbdi<env>docai`) y **dos** cuentas AIServices/Foundry (`srbaisrv01<env>docai` primaria, CU + OpenAI, y `srbaisrv02<env>docai`, CU secundaria). **DEV usa su IA propia desde 2026-09-22 y PRE desde 2026-09-23** (AB#100320). **PRO conserva sus recursos** (`upe48-mm2avmdm-swedencentral` en swedencentral, `srbaisrv-westeurope` en westeurope, DI `srbdiprodocai`) y **desde 2026-10-08 (release v1.0.0, AB#100321) los resuelve también por alias e identidad administrada**, igual que DEV y PRE. En los tres entornos los endpoints se resuelven por alias con los app settings `AI__Resources__<alias>__Endpoint` (`AiEndpointResolver`), calculados a partir de `infra/ai/pipeline-variables.yml`; ver "3) Alias e identidad por entorno" en [Recursos de IA](#recursos-de-ia). Fuentes: `infra/ai/pipeline-variables.yml`, [ADR-001](../decisiones/ADR-001-promocion-artefactos-ia-dev-pre-pro.md) y [DESPLIEGUE_IA.md](../procedimientos/DESPLIEGUE_IA.md). Ver [Recursos de IA](#recursos-de-ia) y [caveats operativos](#-known-issues--workarounds).
+> **ℹ️ IA por entorno.** Cada entorno tiene su propio stack de IA: un Document Intelligence (`srbdi<env>docai`) y **dos** cuentas AIServices/Foundry (`srbaisrv01<env>docai` primaria, CU + OpenAI, y `srbaisrv02<env>docai`, CU secundaria). **DEV usa su IA propia desde 2026-09-22 y PRE desde 2026-09-23** (AB#100320). **PRO conserva sus recursos** (`upe48-mm2avmdm-swedencentral` en swedencentral, `srbaisrv-westeurope` en westeurope, DI `srbdiprodocai`) y **desde 2026-10-08 (release v1.0.0, AB#100321) los resuelve también por alias e identidad administrada**, igual que DEV y PRE. **DEV procesa los modelos de OpenAI en `DataZoneStandard` (inferencia dentro de la UE) desde el 2026-12-09 (AB#101629); PRE y PRO siguen con `gpt-4.1`, `gpt-4.1-mini` y `text-embedding-3-large` en `GlobalStandard`** (Feature AB#101628). En los tres entornos los endpoints se resuelven por alias con los app settings `AI__Resources__<alias>__Endpoint` (`AiEndpointResolver`), calculados a partir de `infra/ai/pipeline-variables.yml`; ver "3) Alias e identidad por entorno" en [Recursos de IA](#recursos-de-ia). Fuentes: `infra/ai/pipeline-variables.yml`, [ADR-001](../decisiones/ADR-001-promocion-artefactos-ia-dev-pre-pro.md) y [DESPLIEGUE_IA.md](../procedimientos/DESPLIEGUE_IA.md). Ver [Recursos de IA](#recursos-de-ia) y [caveats operativos](#-known-issues--workarounds).
 
 ---
 
@@ -100,9 +100,25 @@ Pendientes de la Fase 3 (AB#100302 / AB#100321): Plataforma retira los roles de 
 | `gpt-5-mini` | `gpt-5-mini` (2025-08-07) | DataZoneStandard | 50 | West Europe |
 
 
-> **Deployments de DEV/PRE:** replican el juego en sus cuentas 01/02 (`infra/ai/deployments.dev.json` y `infra/ai/deployments.pre.json`), incluido `gpt-5-mini`.
+> **Deployments de PRE:** replican el juego de PRO en sus cuentas 01/02 (`infra/ai/deployments.pre.json`), incluido `gpt-5-mini` y con los mismos SKU (`GlobalStandard` en gpt-4.1, gpt-4.1-mini y text-embedding-3-large).
 
-> **Solo DEV (gpt-5.6-luna, en producción de DEV desde el 2026-11-20, ADR-004 / AB#99939):** `srbaisrv01devdocai` tiene además el deployment `gpt-5.6-luna` (modelo `gpt-5.6-luna` 2026-07-09, `DataZoneStandard`, **150K TPM**: creado con 50 el 2026-11-17 y subido a 150 el mismo día por los 429 de la golden), creado con `scripts/migrations/gpt56-luna/create-gpt56-luna-deployment.sh` (AB#101370). Desde el cutover es el deployment por defecto de DEV: las filas `classification.gpt56-luna` y `extraction.gpt56-luna` llevan `UseAsFallback`, la 2001 usa `default.gpt56-luna_ex` y las tipologías heredan `PromptDefaults__ModelKey = prompt.gpt56-luna` (scripts 06 y 08 de `scripts/migrations/gpt56-luna/`). Sigue **sin** declararse en `infra/ai/deployments.dev.json` (comprobado el 2026-11-22): llevarlo a `deployments.*.json` y crear el deployment, las filas y la tarifa en PRE y PRO es parte de la siguiente release (ADR-004, Consecuencias). El deployment `gpt-4o-mini` de DEV se conserva para la vuelta atrás (script 07 más el setting).
+**Deployments de OpenAI por recurso DEV** (verificado por ARM el 2026-12-09 tras AB#101629; mismos nombres que PRO, SKU `DataZoneStandard` en los seis recreados; `gpt-4o` borrado ese día por no tener uso ni fila en `ModeloConfigs`):
+
+| Deployment | Modelo (versión) | SKU | Capacidad | Recurso |
+|-----------|------------------|-----|-----------|---------|
+| `gpt-4o-mini` | `gpt-4.1-mini` (2025-04-14) — el nombre engaña | Standard | 150 | `srbaisrv01devdocai` |
+| `gpt-4.1-715420` | `gpt-4.1` (2025-04-14) | DataZoneStandard | 150 | `srbaisrv01devdocai` |
+| `gpt-4.1-mini-622960` | `gpt-4.1-mini` (2025-04-14) | DataZoneStandard | 250 | `srbaisrv01devdocai` |
+| `text-embedding-3-large-030358` | `text-embedding-3-large` (1) | DataZoneStandard | 150 | `srbaisrv01devdocai` |
+| `gpt-5-mini` | `gpt-5-mini` (2025-08-07) | DataZoneStandard | 50 | `srbaisrv01devdocai` |
+| `gpt-5.6-luna` | `gpt-5.6-luna` (2026-07-09) | DataZoneStandard | 150 | `srbaisrv01devdocai` |
+| `gpt-4.1-892749` | `gpt-4.1` (2025-04-14) | DataZoneStandard | 250 | `srbaisrv02devdocai` |
+| `gpt-4.1-mini-590191` | `gpt-4.1-mini` (2025-04-14) | DataZoneStandard | 250 | `srbaisrv02devdocai` |
+| `text-embedding-3-large-010650` | `text-embedding-3-large` (1) | DataZoneStandard | 250 | `srbaisrv02devdocai` |
+
+> Los analizadores de Content Understanding y el clasificador por embeddings referencian los deployments por nombre (defaults de CU y fila de `ModeloConfigs`), por eso se recrearon con el mismo nombre y el cambio no exigió tocar BD ni app settings. Evidencias en `docs/auxiliares/temps/2026-12-09/datazone-dev/` (fuera de git).
+
+> **Solo DEV (gpt-5.6-luna, en producción de DEV desde el 2026-11-20, ADR-004 / AB#99939):** `srbaisrv01devdocai` tiene además el deployment `gpt-5.6-luna` (modelo `gpt-5.6-luna` 2026-07-09, `DataZoneStandard`, **150K TPM**: creado con 50 el 2026-11-17 y subido a 150 el mismo día por los 429 de la golden), creado con `scripts/migrations/gpt56-luna/create-gpt56-luna-deployment.sh` (AB#101370). Desde el cutover es el deployment por defecto de DEV: las filas `classification.gpt56-luna` y `extraction.gpt56-luna` llevan `UseAsFallback`, la 2001 usa `default.gpt56-luna_ex` y las tipologías heredan `PromptDefaults__ModelKey = prompt.gpt56-luna` (scripts 06 y 08 de `scripts/migrations/gpt56-luna/`). Declarado en los tres `infra/ai/deployments.*.json` desde la v1.2.0 (comprobado el 2026-12-09: el `-DryRun` de DEV lo da en `ok`); crear el deployment, las filas y la tarifa en PRE y PRO es parte de esa release (ADR-004, Consecuencias). El deployment `gpt-4o-mini` de DEV se conserva para la vuelta atrás (script 07 más el setting).
 
 ### Modelo generativo por entorno (2026-11-22)
 
