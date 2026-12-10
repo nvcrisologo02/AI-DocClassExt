@@ -69,9 +69,9 @@ public sealed class DocumentoRepositoryBlobExpiradoTests : IDisposable
 
         var resultado = await _repo.GetDocumentosConBlobExpiradosAsync(10);
 
-        resultado.Should().Equal(
-            new BlobExpirado(a.Id, "c/a.pdf", 30),
-            new BlobExpirado(b.Id, "c/b.pdf", 20));
+        resultado.Select(r => (r.Id, r.RutaBlobStorage, r.TamanoBytes)).Should().Equal(
+            (a.Id, "c/a.pdf", 30L),
+            (b.Id, "c/b.pdf", 20L));
     }
 
     [Fact]
@@ -85,6 +85,23 @@ public sealed class DocumentoRepositoryBlobExpiradoTests : IDisposable
         var resultado = await _repo.GetDocumentosConBlobExpiradosAsync(2);
 
         resultado.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task GetDocumentosConBlobExpiradosAsync_DespuesDe_SigueTrasElCursor()
+    {
+        // El backfill dejo muchas filas con la misma FechaExpiracionBlob: el desempate es el Id.
+        var misma = DateTime.UtcNow.AddDays(-5);
+        var d1 = await SembrarAsync("c/1.pdf", misma);
+        var d2 = await SembrarAsync("c/2.pdf", misma);
+        var d3 = await SembrarAsync("c/3.pdf", misma);
+        var d4 = await SembrarAsync("c/4.pdf", misma.AddDays(1));
+
+        var primero = await _repo.GetDocumentosConBlobExpiradosAsync(2);
+        var segundo = await _repo.GetDocumentosConBlobExpiradosAsync(2, primero[^1]);
+
+        primero.Select(r => r.Id).Should().Equal(d1.Id, d2.Id);
+        segundo.Select(r => r.Id).Should().Equal(d3.Id, d4.Id);
     }
 
     [Fact]

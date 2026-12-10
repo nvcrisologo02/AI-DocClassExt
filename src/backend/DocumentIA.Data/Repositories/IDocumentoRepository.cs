@@ -12,7 +12,7 @@ public sealed record DocumentoDuplicadoMd5(int Id, string SHA256);
 /// Proyeccion minima de un documento con blob vencido: lo unico que necesita la limpieza
 /// nocturna. Cargar la entidad arrastraba los LOB de markdown y saturaba el S0 (AB#100951).
 /// </summary>
-public sealed record BlobExpirado(int Id, string RutaBlobStorage, long TamanoBytes);
+public sealed record BlobExpirado(int Id, string RutaBlobStorage, long TamanoBytes, DateTime FechaExpiracionBlob);
 
 /// <summary>
 /// Las cuatro columnas de markdown persistido de un documento: lo unico que lee el resolutor de
@@ -42,10 +42,12 @@ public interface IDocumentoRepository
     Task<IEnumerable<DocumentoEntity>> GetAllAsync();
     Task<IEnumerable<DocumentoEntity>> GetByEstadoAsync(string estado);
     /// <summary>
-    /// Documentos con blob y fecha de expiracion vencida, por orden de expiracion, proyectados sin
-    /// tracking ni columnas LOB (AB#100951). Con top menor o igual que 0 se usa 200.
+    /// Documentos con blob y fecha de expiracion vencida, por orden de expiracion e Id, proyectados
+    /// sin tracking ni columnas LOB (AB#100951). Con top menor o igual que 0 se usa 200. Con
+    /// despuesDe, solo los posteriores a ese documento en ese orden: el ciclo de limpieza recorre
+    /// asi cada fila una vez, aunque alguna falle y conserve la ruta.
     /// </summary>
-    Task<IReadOnlyList<BlobExpirado>> GetDocumentosConBlobExpiradosAsync(int top);
+    Task<IReadOnlyList<BlobExpirado>> GetDocumentosConBlobExpiradosAsync(int top, BlobExpirado? despuesDe = null);
 
     /// <summary>
     /// Anula la ruta del blob del documento con un UPDATE dirigido que no toca el resto de la fila.

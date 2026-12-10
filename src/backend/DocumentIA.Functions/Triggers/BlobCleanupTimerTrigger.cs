@@ -60,15 +60,20 @@ public class BlobCleanupTimerTrigger
         long bytesLiberados = 0;
         var lotes = 0;
         IReadOnlyList<BlobExpirado> lote;
-        int erroresLote;
+        BlobExpirado? ultimoVisto = null;
 
-        // Se encadenan lotes mientras vengan llenos. Un lote con errores corta el ciclo: esas filas
-        // conservan la ruta y, al ir ordenadas por expiracion, saldrian otra vez las primeras.
+        // Se encadenan lotes mientras vengan llenos, cada uno a partir del ultimo documento visto:
+        // las filas que fallan conservan la ruta y, sin el cursor, saldrian otra vez las primeras
+        // en cada lote. Asi cada fila se intenta una vez por ciclo y una fila que falle siempre no
+        // frena el resto; se reintenta en el ciclo siguiente.
         do
         {
-            lote = await _documentoRepository.GetDocumentosConBlobExpiradosAsync(batchSize);
+            lote = await _documentoRepository.GetDocumentosConBlobExpiradosAsync(batchSize, ultimoVisto);
             lotes++;
-            erroresLote = 0;
+            if (lote.Count > 0)
+            {
+                ultimoVisto = lote[^1];
+            }
 
             foreach (var documento in lote)
             {
@@ -115,7 +120,6 @@ public class BlobCleanupTimerTrigger
                         "Error",
                         $"No se pudo eliminar el blob: {ruta}");
                     errores++;
-                    erroresLote++;
                 }
                 catch (Exception ex)
                 {
@@ -128,13 +132,12 @@ public class BlobCleanupTimerTrigger
                         $"Excepción durante limpieza de blob: {ex.Message}");
 
                     errores++;
-                    erroresLote++;
                 }
             }
         }
-        while (lote.Count == batchSize && erroresLote == 0 && lotes < MaxLotesPorCiclo);
+        while (lote.Count == batchSize && lotes < MaxLotesPorCiclo);
 
-        if (lotes == MaxLotesPorCiclo && lote.Count == batchSize && erroresLote == 0)
+        if (lotes == MaxLotesPorCiclo && lote.Count == batchSize)
         {
             _logger.LogWarning(
                 "BlobCleanup alcanzo el tope de {MaxLotes} lotes de {Batch}; el resto se recoge en el siguiente ciclo",

@@ -18,6 +18,8 @@ public class BlobCleanupTimerTriggerTests
     private readonly Mock<IDocumentoRepository> _documentoRepositoryMock = new();
     private readonly Mock<IBlobStorageService> _blobStorageServiceMock = new();
     private readonly Mock<IAuditoriaRepository> _auditoriaRepositoryMock = new();
+    private static readonly DateTime Expira = new(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+
     private readonly TelemetryClient _telemetryClient;
 
     public BlobCleanupTimerTriggerTests()
@@ -36,7 +38,7 @@ public class BlobCleanupTimerTriggerTests
     [Fact]
     public async Task Run_BlobNoExiste_LimpiaRutaYAuditaBlobNoEncontrado()
     {
-        var candidato = new BlobExpirado(1, "documents/2026/05/file1.pdf", 100);
+        var candidato = new BlobExpirado(1, "documents/2026/05/file1.pdf", 100, Expira);
         DevuelveLotes(new[] { candidato });
 
         _blobStorageServiceMock
@@ -52,7 +54,7 @@ public class BlobCleanupTimerTriggerTests
     [Fact]
     public async Task Run_BlobExisteYSeElimina_LimpiaRutaYAuditaBlobEliminado()
     {
-        var candidato = new BlobExpirado(2, "documents/2026/05/file2.pdf", 250);
+        var candidato = new BlobExpirado(2, "documents/2026/05/file2.pdf", 250, Expira);
         DevuelveLotes(new[] { candidato });
         BlobsSeEliminan();
 
@@ -65,7 +67,7 @@ public class BlobCleanupTimerTriggerTests
     [Fact]
     public async Task Run_DeleteDevuelveFalse_AuditaErrorYNoLimpiaRuta()
     {
-        var candidato = new BlobExpirado(3, "documents/2026/05/file3.pdf", 300);
+        var candidato = new BlobExpirado(3, "documents/2026/05/file3.pdf", 300, Expira);
         DevuelveLotes(new[] { candidato });
 
         _blobStorageServiceMock
@@ -89,21 +91,21 @@ public class BlobCleanupTimerTriggerTests
 
         await CreateSut("5000").Run(null);
 
-        _documentoRepositoryMock.Verify(r => r.GetDocumentosConBlobExpiradosAsync(1000), Times.Once);
-        _documentoRepositoryMock.Verify(r => r.GetDocumentosConBlobExpiradosAsync(It.Is<int>(n => n != 1000)), Times.Never);
+        _documentoRepositoryMock.Verify(r => r.GetDocumentosConBlobExpiradosAsync(1000, null), Times.Once);
+        _documentoRepositoryMock.Verify(r => r.GetDocumentosConBlobExpiradosAsync(It.Is<int>(n => n != 1000), It.IsAny<BlobExpirado?>()), Times.Never);
     }
 
     [Fact]
     public async Task Run_LoteLlenoSinErrores_PideOtroHastaLoteIncompleto()
     {
         DevuelveLotes(
-            new[] { new BlobExpirado(1, "c/1.pdf", 1), new BlobExpirado(2, "c/2.pdf", 1) },
-            new[] { new BlobExpirado(3, "c/3.pdf", 1) });
+            new[] { new BlobExpirado(1, "c/1.pdf", 1, Expira), new BlobExpirado(2, "c/2.pdf", 1, Expira) },
+            new[] { new BlobExpirado(3, "c/3.pdf", 1, Expira) });
         BlobsSeEliminan();
 
         await CreateSut("2").Run(null);
 
-        _documentoRepositoryMock.Verify(r => r.GetDocumentosConBlobExpiradosAsync(2), Times.Exactly(2));
+        _documentoRepositoryMock.Verify(r => r.GetDocumentosConBlobExpiradosAsync(2, It.IsAny<BlobExpirado?>()), Times.Exactly(2));
         _documentoRepositoryMock.Verify(r => r.LimpiarRutaBlobAsync(It.IsAny<int>()), Times.Exactly(3));
     }
 
@@ -112,27 +114,31 @@ public class BlobCleanupTimerTriggerTests
     {
         var siguienteId = 0;
         _documentoRepositoryMock
-            .Setup(r => r.GetDocumentosConBlobExpiradosAsync(It.IsAny<int>()))
+            .Setup(r => r.GetDocumentosConBlobExpiradosAsync(It.IsAny<int>(), It.IsAny<BlobExpirado?>()))
             .ReturnsAsync(() =>
             {
                 siguienteId++;
-                return new[] { new BlobExpirado(siguienteId, $"c/{siguienteId}.pdf", 1) };
+                return new[] { new BlobExpirado(siguienteId, $"c/{siguienteId}.pdf", 1, Expira) };
             });
         BlobsSeEliminan();
 
         await CreateSut("1").Run(null);
 
-        _documentoRepositoryMock.Verify(r => r.GetDocumentosConBlobExpiradosAsync(1), Times.Exactly(10));
+        _documentoRepositoryMock.Verify(r => r.GetDocumentosConBlobExpiradosAsync(1, It.IsAny<BlobExpirado?>()), Times.Exactly(10));
         _documentoRepositoryMock.Verify(r => r.LimpiarRutaBlobAsync(It.IsAny<int>()), Times.Exactly(10));
     }
 
     [Fact]
-    public async Task Run_LoteConErrores_NoPideOtroLote()
+    public async Task Run_LoteConErrores_SigueTrasElUltimoVisto()
     {
-        // Las filas con error conservan la ruta y saldrian otra vez las primeras del lote siguiente.
+        // Una fila que falla siempre (lease, inmutabilidad, 403) conserva la ruta. Cortar el ciclo
+        // por ella dejaria la limpieza en un lote por noche; se sigue desde el ultimo documento
+        // visto, asi que no se repite en el mismo ciclo ni bloquea el resto (AB#100951).
+        var ok = new BlobExpirado(1, "c/ok.pdf", 1, Expira);
+        var falla = new BlobExpirado(2, "c/falla.pdf", 1, Expira);
         DevuelveLotes(
-            new[] { new BlobExpirado(1, "c/ok.pdf", 1), new BlobExpirado(2, "c/falla.pdf", 1) },
-            new[] { new BlobExpirado(3, "c/3.pdf", 1) });
+            new[] { ok, falla },
+            new[] { new BlobExpirado(3, "c/3.pdf", 1, Expira) });
         BlobsSeEliminan();
         _blobStorageServiceMock
             .Setup(s => s.DeleteDocumentAsync("c/falla.pdf"))
@@ -140,12 +146,15 @@ public class BlobCleanupTimerTriggerTests
 
         await CreateSut("2").Run(null);
 
-        _documentoRepositoryMock.Verify(r => r.GetDocumentosConBlobExpiradosAsync(It.IsAny<int>()), Times.Once);
+        _documentoRepositoryMock.Verify(r => r.GetDocumentosConBlobExpiradosAsync(2, null), Times.Once);
+        _documentoRepositoryMock.Verify(r => r.GetDocumentosConBlobExpiradosAsync(2, falla), Times.Once);
+        _documentoRepositoryMock.Verify(r => r.LimpiarRutaBlobAsync(It.IsAny<int>()), Times.Exactly(2));
+        _documentoRepositoryMock.Verify(r => r.LimpiarRutaBlobAsync(2), Times.Never);
     }
 
     private void DevuelveLotes(params BlobExpirado[][] lotes)
     {
-        var secuencia = _documentoRepositoryMock.SetupSequence(r => r.GetDocumentosConBlobExpiradosAsync(It.IsAny<int>()));
+        var secuencia = _documentoRepositoryMock.SetupSequence(r => r.GetDocumentosConBlobExpiradosAsync(It.IsAny<int>(), It.IsAny<BlobExpirado?>()));
         foreach (var lote in lotes)
         {
             secuencia = secuencia.ReturnsAsync(lote);

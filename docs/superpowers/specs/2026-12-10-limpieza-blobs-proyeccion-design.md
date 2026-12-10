@@ -23,7 +23,7 @@ guarda con `UpdateAsync(entidad)`, que reescribe toda la fila.
 
 1. **Candidatos proyectados.**
    - `GetDocumentosConBlobExpiradosAsync(int top)` pasa a devolver `IReadOnlyList<BlobExpirado>`, un record nuevo en `DocumentIA.Data` con `Id`, `RutaBlobStorage` y `TamanoBytes`.
-   - La consulta usa `AsNoTracking`, con el mismo filtro y el mismo orden por `FechaExpiracionBlob`.
+   - La consulta usa `AsNoTracking`, con el mismo filtro, ordenada por `FechaExpiracionBlob` y despues por `Id`, y admite un cursor opcional (`despuesDe`) que devuelve solo los documentos posteriores en ese orden.
    - No carga LOB ni `Include`.
    - `Id`, `RutaBlobStorage` y `FechaExpiracionBlob` salen del índice `(FechaExpiracionBlob, RutaBlobStorage)`. `TamanoBytes` añade un key lookup sobre columnas de fila, sin páginas LOB.
 2. **Escritura dirigida.**
@@ -34,7 +34,7 @@ guarda con `UpdateAsync(entidad)`, que reescribe toda la fila.
    - El trigger usa `Math.Clamp(BlobRetention:BatchSize, 1, 1000)`, con 200 por defecto si falta o es menor o igual que 0, como hoy.
    - El trigger encadena lotes mientras el anterior venga lleno, hasta 10 lotes por ciclo (constante en código).
    - Si se alcanza el tope de lotes y el último venía lleno, se registra un aviso. Lo que quede se recoge la noche siguiente.
-   - Un lote con errores no se vuelve a pedir dentro del mismo ciclo: las filas con error siguen teniendo ruta, y el bucle se corta cuando un lote no libera nada, para no repetir los mismos candidatos.
+   - Cada lote se pide a partir del ultimo documento visto. Las filas con error conservan la ruta pero no se repiten en el mismo ciclo ni lo cortan; se reintentan en el ciclo siguiente. Decision tomada en la revision final: cortar el ciclo por un error dejaba la limpieza en un lote por noche si una fila fallaba siempre.
    - Telemetría: se mantiene el evento `BlobCleanupCycle` con sus métricas y se añade `lotes`.
    - El tope en código hace que el valor vigente en los app settings (5000 o 2000) deje de importar, sin depender de la pipeline.
 4. **Configuración alineada.**
@@ -58,7 +58,7 @@ guarda con `UpdateAsync(entidad)`, que reescribe toda la fila.
 - Repositorio con InMemory: la proyección devuelve solo vencidos con ruta, en orden, respetando `top`.
 - Repositorio con SQLite: `LimpiarRutaBlobAsync` pone a null la ruta y no toca las columnas de markdown. `GetMarkdownPersistidoAsync` prefiere SHA256 y usa MD5 como respaldo.
 - Trigger con mocks:
-  - Cuatro casos de lotes: el tope de 1000 con `BatchSize=5000`; el encadenado de lotes llenos que para con uno incompleto; el tope de 10 lotes con su aviso; el corte cuando un lote no libera nada.
+  - Cuatro casos de lotes: el tope de 1000 con `BatchSize=5000`; el encadenado de lotes llenos que para con uno incompleto; el tope de 10 lotes con su aviso; un lote con errores sigue a partir del ultimo documento visto sin repetir la fila que fallo.
   - Los casos actuales (no encontrado, eliminado, error) adaptados a `BlobExpirado` y `LimpiarRutaBlobAsync`.
 - `MarkdownResolverTests` adaptados al método nuevo.
 

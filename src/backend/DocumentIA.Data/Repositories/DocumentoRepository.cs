@@ -102,18 +102,30 @@ public class DocumentoRepository : IDocumentoRepository
 
     // AB#100951: antes se materializaba la entidad entera (con los LOB de markdown) de hasta 5000
     // filas; en el S0 de PRO eran 329 s de E/S que dejaban la cache fria para el resto de consultas.
-    public async Task<IReadOnlyList<BlobExpirado>> GetDocumentosConBlobExpiradosAsync(int top)
+    public async Task<IReadOnlyList<BlobExpirado>> GetDocumentosConBlobExpiradosAsync(int top, BlobExpirado? despuesDe = null)
     {
         var batchSize = top <= 0 ? 200 : top;
         var nowUtc = DateTime.UtcNow;
 
-        return await _context.Documentos
+        var consulta = _context.Documentos
             .AsNoTracking()
             .Where(d => d.RutaBlobStorage != null && d.RutaBlobStorage != string.Empty)
-            .Where(d => d.FechaExpiracionBlob.HasValue && d.FechaExpiracionBlob.Value <= nowUtc)
+            .Where(d => d.FechaExpiracionBlob.HasValue && d.FechaExpiracionBlob.Value <= nowUtc);
+
+        if (despuesDe is not null)
+        {
+            var fecha = despuesDe.FechaExpiracionBlob;
+            var id = despuesDe.Id;
+            consulta = consulta.Where(d =>
+                d.FechaExpiracionBlob!.Value > fecha
+                || (d.FechaExpiracionBlob!.Value == fecha && d.Id > id));
+        }
+
+        return await consulta
             .OrderBy(d => d.FechaExpiracionBlob)
+            .ThenBy(d => d.Id)
             .Take(batchSize)
-            .Select(d => new BlobExpirado(d.Id, d.RutaBlobStorage!, d.TamanoBytes))
+            .Select(d => new BlobExpirado(d.Id, d.RutaBlobStorage!, d.TamanoBytes, d.FechaExpiracionBlob!.Value))
             .ToListAsync();
     }
 
