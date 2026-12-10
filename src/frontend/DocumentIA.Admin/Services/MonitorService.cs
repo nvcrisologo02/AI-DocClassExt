@@ -141,6 +141,8 @@ public class ResultadoDetalleDto
     public double ConfianzaExtraccion { get; set; }
     public double ConfianzaValidacion { get; set; }
     public string? MensajeError { get; set; }
+    /// <summary>Etiqueta del motivo de un fallo al obtener el texto (AB#100950); nula en ejecuciones antiguas.</summary>
+    public string? MotivoError { get; set; }
     public bool ReutilizadaPorDuplicado { get; set; }
     public string? MensajeReutilizacion { get; set; }
 }

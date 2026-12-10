@@ -3240,6 +3240,8 @@ public class DocumentProcessOrchestratorTests
         var salida = await orchestrator.RunOrchestrator(context);
 
         salida.Resultado.Estado.Should().Be("SIN_CONTENIDO_DOCUMENTO");
+        // AB#100950: documento vacio de verdad, no es un fallo de obtencion: sin etiqueta de error.
+        salida.Resultado.MotivoError.Should().BeNull();
         salida.DatosExtraidos.Should().NotContainKey("Resumen");
         salida.DatosExtraidos.Should().NotContainKey("ResultadoPrompt");
 
@@ -3963,6 +3965,7 @@ public class DocumentProcessOrchestratorTests
         salida.Resultado.Estado.Should().Be("PENDIENTE_REINTENTO");
         salida.Resultado.MensajeError.Should().Be(
             "No se pudo obtener el texto del documento: LayoutTimeout: TimeoutException: Timeout esperando resultado de DI layout. Reintentar más tarde.");
+        salida.Resultado.MotivoError.Should().Be("LayoutTimeout");
         salida.Resultado.EstadoCalidad.Should().Be("ERROR");
         salida.Resultado.ConfianzaGlobal.Should().Be(0);
         salida.DatosExtraidos.Should().NotContainKey("Resumen");
@@ -3991,6 +3994,7 @@ public class DocumentProcessOrchestratorTests
         salida.Resultado.MensajeError.Should()
             .StartWith("No se pudo obtener el texto del documento: LayoutError (InternalServerError): ")
             .And.EndWith(". Reintentar más tarde.");
+        salida.Resultado.MotivoError.Should().Be("LayoutError (InternalServerError)");
         salida.DetalleEjecucion.Seguimiento.Estado.Should().Be("PendienteReintento");
     }
 

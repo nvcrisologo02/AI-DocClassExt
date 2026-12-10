@@ -401,20 +401,21 @@ public class DocumentProcessOrchestrator
         // Cierre cuando una guarda de contenido salta. La causa la trae el proveedor; si no la
         // conoce, vale la del ultimo intento del resolutor en esta ejecucion. Mensaje nulo = el
         // documento esta vacio de verdad y cada ruta conserva su mensaje de siempre.
-        (string Estado, string? Mensaje, string EstadoSeguimiento) ResolverCierreSinContenido(CausaSinContenido? causaProveedor)
+        // Motivo: etiqueta del error para el Monitor; nula si el documento esta vacio (AB#100950).
+        (string Estado, string? Mensaje, string EstadoSeguimiento, string? Motivo) ResolverCierreSinContenido(CausaSinContenido? causaProveedor)
         {
             var causa = causaProveedor ?? causaSinMarkdown;
             if (causa is null || causa.EsDocumentoSinTexto)
             {
-                return ("SIN_CONTENIDO_DOCUMENTO", null, "Failed");
+                return ("SIN_CONTENIDO_DOCUMENTO", null, "Failed", null);
             }
 
             if (causa.EsTransitoria)
             {
-                return ("PENDIENTE_REINTENTO", $"{causa.MensajeObtencionFallida()}. Reintentar más tarde.", "PendienteReintento");
+                return ("PENDIENTE_REINTENTO", $"{causa.MensajeObtencionFallida()}. Reintentar más tarde.", "PendienteReintento", causa.Etiqueta());
             }
 
-            return ("ERROR", causa.MensajeObtencionFallida(), "Failed");
+            return ("ERROR", causa.MensajeObtencionFallida(), "Failed", causa.Etiqueta());
         }
 
         // Declarado aqui y asignado en el Paso 1 para que las funciones locales anteriores al
@@ -741,6 +742,7 @@ public class DocumentProcessOrchestrator
                 var cierre = ResolverCierreSinContenido(resultadoPrompt.CausaSinContenido);
                 cierrePorFaltaDeTexto = true;
                 salida.Resultado.Estado = cierre.Estado;
+                salida.Resultado.MotivoError = cierre.Motivo;
                 if (cierre.Mensaje is not null)
                 {
                     salida.Resultado.MensajeError = cierre.Mensaje;
@@ -1697,6 +1699,7 @@ public class DocumentProcessOrchestrator
                         salida.DetalleEjecucion.Clasificacion = resultadoClasificacion;
                         salida.Resultado.Estado = cierre.Estado;
                         salida.Resultado.MensajeError = mensajeSinContenido;
+                        salida.Resultado.MotivoError = cierre.Motivo;
                         salida.Resultado.EstadoCalidad = "ERROR";
                         salida.Resultado.ConfianzaGlobal = 0;
                         salida.Resultado.ConfianzaClasificacion = 0;

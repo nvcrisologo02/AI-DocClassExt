@@ -347,6 +347,7 @@ Campos de `customStatus` (camelCase): `version`, `estado`, `actividadActual`, `a
     "Resultado": {
       "Estado": "OK",
       "MensajeError": null,
+      "MotivoError": null,
       "ConfianzaGlobal": 0.92,
       "EstadoCalidad": "OK",
       "ConfianzaClasificacion": 0.95,
@@ -513,18 +514,20 @@ Las cadenas son literales (no hay enum) y la clave real del JSON es `Resultado.E
 >   "Resultado": {
 >     "Estado": "PENDIENTE_REINTENTO",
 >     "MensajeError": "No se pudo obtener el texto del documento: LayoutTimeout: TimeoutException: Timeout esperando resultado de DI layout. Reintentar más tarde.",
+>     "MotivoError": "LayoutTimeout",
 >     "EstadoCalidad": "ERROR"
 >   }
 > }
 > ```
 
-> **Motivos de fallo al obtener el texto (AB#100880).** Cuando una guarda de contenido salta, el resolutor de markdown informa del motivo y el orquestador decide el cierre con él. `SIN_CONTENIDO_DOCUMENTO` queda reservado al documento vacío de verdad; el resto cierra en `ERROR` o `PENDIENTE_REINTENTO` con `mensajeError = "No se pudo obtener el texto del documento: <motivo>[ (HTTP <código>)]: <tipo de excepción>: <mensaje>"`. En la ruta de clasificación `detalleEjecucion.clasificacion.fallbackRazon` lleva el mismo texto; en la ruta de prompt lo lleva `detalleEjecucion.prompt.error`. Todos los casos se persisten.
+> **Motivos de fallo al obtener el texto (AB#100880).** Cuando una guarda de contenido salta, el resolutor de markdown informa del motivo y el orquestador decide el cierre con él. `SIN_CONTENIDO_DOCUMENTO` queda reservado al documento vacío de verdad; el resto cierra en `ERROR` o `PENDIENTE_REINTENTO` con `mensajeError = "No se pudo obtener el texto del documento: <motivo>[ (HTTP <código>) | (<código de servicio>)]: <tipo de excepción>: <mensaje>"` y `motivoError` con solo la primera parte (`<motivo>[ (...)]`, p. ej. `LayoutError (InternalServerError)`; nulo en `SIN_CONTENIDO_DOCUMENTO` y en ejecuciones anteriores a AB#100950). En la ruta de clasificación `detalleEjecucion.clasificacion.fallbackRazon` lleva el mismo texto; en la ruta de prompt lo lleva `detalleEjecucion.prompt.error`. Todos los casos se persisten.
 >
 > | Motivo | Significado | `resultado.estado` | Acción recomendada |
 > |---|---|---|---|
 > | `DocumentoSinTexto` | Document Intelligence Layout respondió y no había texto | `SIN_CONTENIDO_DOCUMENTO` | Revisar el documento: escaneado sin OCR, página en blanco o imagen sin texto |
 > | `LayoutTimeout` | Layout no respondió en `TimeoutSeconds` (o el cliente HTTP agotó el suyo) | `PENDIENTE_REINTENTO` | Reintentar más tarde; si se repite con documentos grandes, revisar el timeout de layout |
 > | `LayoutError` con HTTP `429`, `500`, `502`, `503` o `504` | Document Intelligence saturado o caído | `PENDIENTE_REINTENTO` | Reintentar más tarde; revisar la salud del recurso |
+> | `LayoutError` con código de servicio (`InternalServerError`, `ServiceUnavailable`, `Timeout`, `TooManyRequests`, `canceled`) | Document Intelligence devolvió el análisis en `failed` o `canceled` por un fallo suyo, y el proveedor agotó sus reintentos (`DocumentIntelligence:LayoutReintentosFailed`, AB#100950) | `PENDIENTE_REINTENTO` | Reintentar más tarde; si se repite con el mismo documento, abrir caso con el código de `mensajeError` |
 > | `LayoutError` con otro código (`400`, `401`, `403`...) o sin código | Petición rechazada (contenido no descargable, credenciales, red) | `ERROR` | Revisar infraestructura y configuración: el documento no es el problema |
 > | `FormatoNoSoportado` | Document Intelligence rechaza el formato (HTTP `415`) | `ERROR` | Convertir el documento a un formato soportado |
 > | `SinFuente` | La ejecución no tenía `blobPath` ni base64 con los que llamar a Layout | `ERROR` | Revisar la subida a blob y la petición de ingesta |
