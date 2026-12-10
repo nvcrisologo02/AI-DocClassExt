@@ -5,8 +5,9 @@
 variables:
   - name: aprobador1
     value: ignacio.varas@sareb.es
+  # aprobador2: desde 2026-12-10 la misma persona que aprobador1 (antes '[sareb]\OperacionesIT').
   - name: aprobador2
-    value: '[sareb]\OperacionesIT'
+    value: ignacio.varas@sareb.es
   # aprobador3: grupo propio del proyecto con los miembros de [Techedge Deploy]\Techedge Deploy Team a 2026-11-30;
   # un grupo de otro proyecto no puede entrar en Readers (TF50375). Sus altas y bajas se mantienen a mano.
   # Guard lee name y value en lineas seguidas: no meter comentarios entre ellas.
