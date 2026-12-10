@@ -4,6 +4,7 @@ using DocumentIA.Core.Configuration;
 using DocumentIA.Core.Models;
 using DocumentIA.Functions.Abstractions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace DocumentIA.Functions.Services;
 
@@ -12,17 +13,20 @@ public class AzureDocumentIntelligenceLayoutMarkdownProvider : ILayoutMarkdownPr
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly LayoutModelRegistryLoader _modelRegistryLoader;
     private readonly DocumentIntelligenceSourceResolver _sourceResolver;
+    private readonly DocumentIntelligenceSettings _settings;
     private readonly ILogger<AzureDocumentIntelligenceLayoutMarkdownProvider> _logger;
 
     public AzureDocumentIntelligenceLayoutMarkdownProvider(
         IHttpClientFactory httpClientFactory,
         LayoutModelRegistryLoader modelRegistryLoader,
         DocumentIntelligenceSourceResolver sourceResolver,
+        IOptions<DocumentIntelligenceSettings> settings,
         ILogger<AzureDocumentIntelligenceLayoutMarkdownProvider> logger)
     {
         _httpClientFactory = httpClientFactory;
         _modelRegistryLoader = modelRegistryLoader;
         _sourceResolver = sourceResolver;
+        _settings = settings.Value;
         _logger = logger;
     }
 
@@ -51,6 +55,42 @@ public class AzureDocumentIntelligenceLayoutMarkdownProvider : ILayoutMarkdownPr
         var rangoAplicado = CalcularRangoAplicado(input.NombreDocumento, input.PaginasSolicitadas);
         var analyzeUrl = BuildAnalyzeUrl(model.Endpoint, apiVersion, input.NombreDocumento, input.PaginasSolicitadas);
 
+        // AB#100950: DI puede devolver el analisis en failed por un fallo suyo (InternalServerError)
+        // con un documento valido. Se relanza el analisis completo; los errores del documento no.
+        var intentosMax = 1 + Math.Max(0, _settings.LayoutReintentosFailed);
+        for (var intento = 1; ; intento++)
+        {
+            JsonDocument finalResult;
+            try
+            {
+                finalResult = await AnalizarUnaVezAsync(input, model, analyzeUrl, cancellationToken);
+            }
+            catch (LayoutAnalisisFallidoException ex) when (ex.EsErrorDeServicio && intento < intentosMax)
+            {
+                _logger.LogWarning(
+                    "DI layout terminó en '{Codigo}', reintento {Intento}/{Max} para tipología {Tipologia}",
+                    ex.CodigoServicio,
+                    intento,
+                    intentosMax - 1,
+                    input.Tipologia);
+                await Task.Delay(Math.Max(0, _settings.LayoutEsperaReintentoMs), cancellationToken);
+                continue;
+            }
+
+            return ConstruirResultado(finalResult, input, rangoAplicado);
+        }
+    }
+
+    /// <summary>
+    /// Un intento de analisis: inicio y sondeo hasta succeeded. Lanza LayoutAnalisisFallidoException
+    /// si DI termina en failed o canceled, con el error.code de la respuesta (AB#100950).
+    /// </summary>
+    private async Task<JsonDocument> AnalizarUnaVezAsync(
+        ExtraerMarkdownLayoutInput input,
+        LayoutModelConfig model,
+        string analyzeUrl,
+        CancellationToken cancellationToken)
+    {
         var source = await _sourceResolver.ResolveAsync(
             input.BlobPath,
             base64Override: null,
@@ -156,7 +196,15 @@ public class AzureDocumentIntelligenceLayoutMarkdownProvider : ILayoutMarkdownPr
 
             if (status.Equals("failed", StringComparison.OrdinalIgnoreCase) || status.Equals("canceled", StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidOperationException($"DI layout terminó en estado '{status}'. Respuesta={pollBody}");
+                var codigo = pollJson.RootElement.TryGetProperty("error", out var errorEl)
+                    && errorEl.ValueKind == JsonValueKind.Object
+                    && errorEl.TryGetProperty("code", out var codeEl)
+                    && codeEl.ValueKind == JsonValueKind.String
+                    && !string.IsNullOrWhiteSpace(codeEl.GetString())
+                        ? codeEl.GetString()!
+                        : status;
+
+                throw new LayoutAnalisisFallidoException(codigo, $"DI layout terminó en estado '{status}'. Respuesta={pollBody}");
             }
         }
 
@@ -165,6 +213,14 @@ public class AzureDocumentIntelligenceLayoutMarkdownProvider : ILayoutMarkdownPr
             throw new TimeoutException("Timeout esperando resultado de DI layout");
         }
 
+        return finalResult;
+    }
+
+    private ExtraerMarkdownLayoutResultado ConstruirResultado(
+        JsonDocument finalResult,
+        ExtraerMarkdownLayoutInput input,
+        bool rangoAplicado)
+    {
         using (finalResult)
         {
             var analyzeResult = finalResult.RootElement.TryGetProperty("analyzeResult", out var analyzeResultEl)

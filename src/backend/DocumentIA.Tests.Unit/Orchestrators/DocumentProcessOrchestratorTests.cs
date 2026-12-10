@@ -3973,6 +3973,28 @@ public class DocumentProcessOrchestratorTests
     }
 
     [Fact]
+    public async Task RunOrchestrator_ClasificacionSinContenidoPorLayoutFailedDeServicio_CierraEnPendienteReintento()
+    {
+        // AB#100950: ejecucion 116276 de PRO (13/10). DI devolvio el analisis en failed con
+        // InternalServerError y el proveedor agoto sus reintentos: es un fallo del servicio.
+        var orchestrator = CreateOrchestrator();
+        var context = ContextoClasificacionSinContenido(new CausaSinContenido
+        {
+            Motivo = MotivoSinContenido.LayoutError,
+            CodigoServicio = "InternalServerError",
+            Detalle = "LayoutAnalisisFallidoException: DI layout terminó en estado 'failed'."
+        });
+
+        var salida = await orchestrator.RunOrchestrator(context);
+
+        salida.Resultado.Estado.Should().Be("PENDIENTE_REINTENTO");
+        salida.Resultado.MensajeError.Should()
+            .StartWith("No se pudo obtener el texto del documento: LayoutError (InternalServerError): ")
+            .And.EndWith(". Reintentar más tarde.");
+        salida.DetalleEjecucion.Seguimiento.Estado.Should().Be("PendienteReintento");
+    }
+
+    [Fact]
     public async Task RunOrchestrator_ClasificacionSinContenidoPorErrorDeLayout_CierraEnErrorYPersiste()
     {
         // 401 PermissionDenied del DI (DEV, julio): el documento tenia texto; es infraestructura.

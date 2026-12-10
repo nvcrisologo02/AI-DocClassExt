@@ -14,4 +14,13 @@ public class DocumentIntelligenceSettings
     /// El default es false para no alterar el comportamiento de producción si el ajuste falta.
     /// </summary>
     public bool UseInlineContent { get; set; }
+
+    /// <summary>
+    /// Reintentos del analisis de Layout cuando DI lo devuelve en estado failed por un error del
+    /// servicio (InternalServerError, ServiceUnavailable...) o canceled. 0 los desactiva (AB#100950).
+    /// </summary>
+    public int LayoutReintentosFailed { get; set; } = 2;
+
+    /// <summary>Espera en milisegundos antes de cada reintento de Layout por failed (AB#100950).</summary>
+    public int LayoutEsperaReintentoMs { get; set; } = 2000;
 }

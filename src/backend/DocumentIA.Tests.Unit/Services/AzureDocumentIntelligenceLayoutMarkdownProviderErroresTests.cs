@@ -54,12 +54,28 @@ public sealed class AzureDocumentIntelligenceLayoutMarkdownProviderErroresTests 
 
         public RespuestasEnCola(params HttpResponseMessage[] respuestas) => _respuestas = new Queue<HttpResponseMessage>(respuestas);
 
+        /// <summary>Peticiones de inicio de analisis (POST) recibidas: una por intento.</summary>
+        public int Posts { get; private set; }
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-            => Task.FromResult(_respuestas.Dequeue());
+        {
+            if (request.Method == HttpMethod.Post)
+            {
+                Posts++;
+            }
+
+            return Task.FromResult(_respuestas.Dequeue());
+        }
     }
 
-    private AzureDocumentIntelligenceLayoutMarkdownProvider CrearSut(HttpMessageHandler handler)
+    private AzureDocumentIntelligenceLayoutMarkdownProvider CrearSut(HttpMessageHandler handler, int reintentos = 2)
     {
+        var settings = Options.Create(new DocumentIntelligenceSettings
+        {
+            LayoutReintentosFailed = reintentos,
+            LayoutEsperaReintentoMs = 0
+        });
+
         var factory = new Mock<IHttpClientFactory>();
         factory.Setup(f => f.CreateClient(It.IsAny<string>())).Returns(() => new HttpClient(handler, disposeHandler: false));
 
@@ -72,6 +88,7 @@ public sealed class AzureDocumentIntelligenceLayoutMarkdownProviderErroresTests 
             factory.Object,
             new LayoutModelRegistryLoader(_registryPath),
             sourceResolver,
+            settings,
             NullLogger<AzureDocumentIntelligenceLayoutMarkdownProvider>.Instance);
     }
 
@@ -123,5 +140,112 @@ public sealed class AzureDocumentIntelligenceLayoutMarkdownProviderErroresTests 
         var accion = () => sut.ExtraerMarkdownAsync(Input());
 
         await accion.Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    // ========== AB#100950: analisis en estado failed ==========
+
+    private static HttpResponseMessage Inicio(int n)
+    {
+        var inicio = Respuesta(HttpStatusCode.Accepted, string.Empty);
+        inicio.Headers.Add("operation-location", $"https://fake-di.cognitiveservices.azure.com/analyzeResults/op-{n}");
+        return inicio;
+    }
+
+    private static HttpResponseMessage Fallido(string codigo)
+        => Respuesta(HttpStatusCode.OK, $"{{\"status\":\"failed\",\"error\":{{\"code\":\"{codigo}\",\"message\":\"m\"}}}}");
+
+    private static HttpResponseMessage Correcto()
+        => Respuesta(HttpStatusCode.OK, "{\"status\":\"succeeded\",\"analyzeResult\":{\"content\":\"# hola\",\"pages\":[{}]}}");
+
+    [Fact]
+    public async Task Failed_InternalServerError_LuegoSucceeded_DevuelveMarkdownTrasReintento()
+    {
+        var handler = new RespuestasEnCola(Inicio(1), Fallido("InternalServerError"), Inicio(2), Correcto());
+        var sut = CrearSut(handler);
+
+        var resultado = await sut.ExtraerMarkdownAsync(Input());
+
+        resultado.Markdown.Should().Be("# hola");
+        handler.Posts.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Failed_InternalServerError_Siempre_AgotaYLanzaConCodigoDeServicio()
+    {
+        var handler = new RespuestasEnCola(
+            Inicio(1), Fallido("InternalServerError"),
+            Inicio(2), Fallido("InternalServerError"),
+            Inicio(3), Fallido("InternalServerError"));
+        var sut = CrearSut(handler);
+
+        var accion = () => sut.ExtraerMarkdownAsync(Input());
+
+        var ex = await accion.Should().ThrowAsync<LayoutAnalisisFallidoException>();
+        ex.Which.CodigoServicio.Should().Be("InternalServerError");
+        ex.Which.Message.Should().Contain("DI layout terminó en estado 'failed'");
+        handler.Posts.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task Failed_InvalidContent_NoReintenta()
+    {
+        var handler = new RespuestasEnCola(Inicio(1), Fallido("InvalidContent"));
+        var sut = CrearSut(handler);
+
+        var accion = () => sut.ExtraerMarkdownAsync(Input());
+
+        var ex = await accion.Should().ThrowAsync<LayoutAnalisisFallidoException>();
+        ex.Which.EsErrorDeServicio.Should().BeFalse();
+        handler.Posts.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Failed_ReintentoFallaPorDocumento_LanzaSinAgotarIntentos()
+    {
+        var handler = new RespuestasEnCola(Inicio(1), Fallido("InternalServerError"), Inicio(2), Fallido("InvalidContent"));
+        var sut = CrearSut(handler);
+
+        var accion = () => sut.ExtraerMarkdownAsync(Input());
+
+        var ex = await accion.Should().ThrowAsync<LayoutAnalisisFallidoException>();
+        ex.Which.CodigoServicio.Should().Be("InvalidContent");
+        handler.Posts.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Failed_SinObjetoError_CodigoEsFailedYNoReintenta()
+    {
+        var handler = new RespuestasEnCola(Inicio(1), Respuesta(HttpStatusCode.OK, "{\"status\":\"failed\"}"));
+        var sut = CrearSut(handler);
+
+        var accion = () => sut.ExtraerMarkdownAsync(Input());
+
+        var ex = await accion.Should().ThrowAsync<LayoutAnalisisFallidoException>();
+        ex.Which.CodigoServicio.Should().Be("failed");
+        handler.Posts.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Canceled_SeReintenta()
+    {
+        var handler = new RespuestasEnCola(Inicio(1), Respuesta(HttpStatusCode.OK, "{\"status\":\"canceled\"}"), Inicio(2), Correcto());
+        var sut = CrearSut(handler);
+
+        var resultado = await sut.ExtraerMarkdownAsync(Input());
+
+        resultado.Markdown.Should().Be("# hola");
+        handler.Posts.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task ReintentosCero_NoReintenta()
+    {
+        var handler = new RespuestasEnCola(Inicio(1), Fallido("InternalServerError"));
+        var sut = CrearSut(handler, reintentos: 0);
+
+        var accion = () => sut.ExtraerMarkdownAsync(Input());
+
+        await accion.Should().ThrowAsync<LayoutAnalisisFallidoException>();
+        handler.Posts.Should().Be(1);
     }
 }
