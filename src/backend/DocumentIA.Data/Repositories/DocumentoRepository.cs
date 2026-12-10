@@ -76,17 +76,32 @@ public class DocumentoRepository : IDocumentoRepository
             .ToListAsync();
     }
 
-    public async Task<IEnumerable<DocumentoEntity>> GetDocumentosConBlobExpiradosAsync(int top)
+    // AB#100951: antes se materializaba la entidad entera (con los LOB de markdown) de hasta 5000
+    // filas; en el S0 de PRO eran 329 s de E/S que dejaban la cache fria para el resto de consultas.
+    public async Task<IReadOnlyList<BlobExpirado>> GetDocumentosConBlobExpiradosAsync(int top)
     {
         var batchSize = top <= 0 ? 200 : top;
         var nowUtc = DateTime.UtcNow;
 
         return await _context.Documentos
+            .AsNoTracking()
             .Where(d => d.RutaBlobStorage != null && d.RutaBlobStorage != string.Empty)
             .Where(d => d.FechaExpiracionBlob.HasValue && d.FechaExpiracionBlob.Value <= nowUtc)
             .OrderBy(d => d.FechaExpiracionBlob)
             .Take(batchSize)
+            .Select(d => new BlobExpirado(d.Id, d.RutaBlobStorage!, d.TamanoBytes))
             .ToListAsync();
+    }
+
+    public async Task<int> LimpiarRutaBlobAsync(int id)
+    {
+        var ahora = DateTime.UtcNow;
+
+        return await _context.Documentos
+            .Where(d => d.Id == id && d.RutaBlobStorage != null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(d => d.RutaBlobStorage, (string?)null)
+                .SetProperty(d => d.FechaActualizacion, ahora));
     }
 
     public async Task<DocumentoEntity> AddAsync(DocumentoEntity documento)

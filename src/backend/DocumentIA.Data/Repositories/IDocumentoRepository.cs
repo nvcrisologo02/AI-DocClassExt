@@ -8,6 +8,12 @@ namespace DocumentIA.Data.Repositories;
 /// </summary>
 public sealed record DocumentoDuplicadoMd5(int Id, string SHA256);
 
+/// <summary>
+/// Proyeccion minima de un documento con blob vencido: lo unico que necesita la limpieza
+/// nocturna. Cargar la entidad arrastraba los LOB de markdown y saturaba el S0 (AB#100951).
+/// </summary>
+public sealed record BlobExpirado(int Id, string RutaBlobStorage, long TamanoBytes);
+
 public interface IDocumentoRepository
 {
     Task<DocumentoEntity?> GetByIdAsync(int id);
@@ -23,7 +29,17 @@ public interface IDocumentoRepository
     Task<DocumentoEntity?> GetByCorrelationIdAsync(string correlationId);
     Task<IEnumerable<DocumentoEntity>> GetAllAsync();
     Task<IEnumerable<DocumentoEntity>> GetByEstadoAsync(string estado);
-    Task<IEnumerable<DocumentoEntity>> GetDocumentosConBlobExpiradosAsync(int top);
+    /// <summary>
+    /// Documentos con blob y fecha de expiracion vencida, por orden de expiracion, proyectados sin
+    /// tracking ni columnas LOB (AB#100951). Con top menor o igual que 0 se usa 200.
+    /// </summary>
+    Task<IReadOnlyList<BlobExpirado>> GetDocumentosConBlobExpiradosAsync(int top);
+
+    /// <summary>
+    /// Anula la ruta del blob del documento con un UPDATE dirigido que no toca el resto de la fila.
+    /// Devuelve las filas afectadas: 0 si no existe o ya no tenia ruta (AB#100951).
+    /// </summary>
+    Task<int> LimpiarRutaBlobAsync(int id);
     Task<DocumentoEntity> AddAsync(DocumentoEntity documento);
     Task UpdateAsync(DocumentoEntity documento);
     Task DeleteAsync(int id);
