@@ -70,7 +70,7 @@ if (-not ($restOk -and $soapOk -and $activoOk)) {
 
 # Verificar DLL custom
 Write-Host "`nVerificando enriquecedor custom..." -ForegroundColor Yellow
-$dllPath = "C:\temp\MVP\documento-ia-clasificacion-mvp\plugins\SarebEnrichments.dll"
+$dllPath = "C:\Users\ubf0238\source\repos\DocumentIA\documento-ia-clasificacion-mvp\plugins\SarebEnrichments.dll"
 if (Test-Path $dllPath) {
     Write-Host "  [OK] SarebEnrichments.dll encontrado" -ForegroundColor Green
 } else {

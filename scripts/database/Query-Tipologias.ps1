@@ -21,7 +21,7 @@ Write-Host "=== BUSCANDO CONFIGURACION DE CONEXION ===" -ForegroundColor Cyan
 
 # Intentar leer local.settings.json
 $connectionString = ""
-$localSettingsPath = "c:\temp\MVP\documento-ia-clasificacion-mvp\src\backend\DocumentIA.Functions\local.settings.json"
+$localSettingsPath = "C:\Users\ubf0238\source\repos\DocumentIA\documento-ia-clasificacion-mvp\src\backend\DocumentIA.Functions\local.settings.json"
 
 if (Test-Path $localSettingsPath) {
     Write-Host "Leyendo: $localSettingsPath" -ForegroundColor Gray
