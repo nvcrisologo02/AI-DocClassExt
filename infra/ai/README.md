@@ -31,16 +31,18 @@ de referencia para una limpieza futura de los recursos origen.
   deployment, modelo base, versión, SKU y capacidad) que debe tener cada
   cuenta OpenAI del entorno. La clave `intent` distingue las dos naturalezas
   posibles del fichero:
-  - `"intent": "desired"` (`deployments.dev.json`, `deployments.pre.json`):
+  - `"intent": "desired"` (`deployments.dev.json`, `deployments.pre.json` y,
+    desde el 2026-12-10, `deployments.prod.json`; ADR-010):
     **estado deseado**, no observado — incluyen `gpt-5-mini`, que a día de hoy
     solo existe en PRO; son las Tareas 1 y 2 del plan las que lo crean en DEV
     y PRE.
-  - `"intent": "observed"` (`deployments.prod.json`): estado **real**,
-    verificado por ARM, salvo `gpt-5.6-luna`, declarado como estado deseado desde v1.2.0 hasta que plataforma lo cree en PRO (`source: "arm"`, `observedAtUtc` con la fecha exacta
-    del listado — `az cognitiveservices account deployment list`, sin
-    escritura, el 2026-09-21). Incluye `gpt-4o` y un segundo `gpt-5-mini` en
-    la cuenta secundaria (`srbaisrv-westeurope`) que no estaban en la
-    hipótesis inicial del plan.
+  - `deployments.prod.json` fue `"intent": "observed"` (foto del estado real
+    por ARM del 2026-09-21) hasta el 2026-12-10. Desde entonces es `desired`:
+    coincide con lo que hay en PRO más `gpt-5.6-luna`, que la v1.2.0 necesita
+    y que crea la pipeline (el run 80456 falló en el smoke con
+    `DeploymentNotFound` porque nadie lo había creado). Incluye `gpt-4o` y un
+    segundo `gpt-5-mini` en la cuenta secundaria (`srbaisrv-westeurope`) que
+    no estaban en la hipótesis inicial del plan.
   - `contentUnderstandingDefaults` (solo en los ficheros `desired`): mapeo
     alias de modelo → nombre de deployment que Content Understanding debe
     tener como *defaults* en cada cuenta Foundry del entorno
@@ -233,8 +235,9 @@ carga inicial de DEV y PRE (septiembre de 2026, secciones siguientes) y solo
 se repite para recuperar ese estado. Los manifiestos de cada pasada llevan
 `sourceEnvironment`.
 
-`apply-deployments.ps1` no tiene origen: aplica `deployments.<env>.json` y no
-corre contra PRO, que no cambia de recursos (su fichero es `observed`).
+`apply-deployments.ps1` no tiene origen: aplica `deployments.<env>.json`.
+Desde el 2026-12-10 corre también contra PRO (ADR-010): crea los deployments
+declarados que faltan y nunca modifica ni borra uno existente.
 
 En una release, la promoción la hace el pipeline 832
 `azure-pipelines-ai-artifacts.yml` (ver "Pipeline de promoción" más abajo) o,
@@ -281,8 +284,8 @@ entrada de datos.
 ## Aplicar los deployments de un entorno
 
 `scripts/ai/apply-deployments.ps1` es el paso 2 del flujo. Lee
-`deployments.<env>.json` (solo con `intent: "desired"`; el de PRO es
-`observed` y el script lo rechaza) y, para cada cuenta de `accounts`,
+`deployments.<env>.json` (solo con `intent: "desired"`; el de PRO lo es
+desde el 2026-12-10, ADR-010) y, para cada cuenta de `accounts`,
 resuelve `subscriptionId` y `resourceGroup` en `resources.<env>.json`
 (cualquier alias con ese `account` que lleve `subscriptionId`; el RG de DEV
 no está en la suscripción por defecto de `az`), lista los deployments por

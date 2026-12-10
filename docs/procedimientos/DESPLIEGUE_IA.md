@@ -19,7 +19,7 @@ secuencia y remite a la fuente de cada comando; no los duplica (AB#100803).
 Los artefactos de IA que no se despliegan desde una definición versionada:
 
 - **Datasets de etiquetado** de los analyzers/clasificadores (`copy-labeling-dataset.ps1`).
-- **Deployments de modelo OpenAI** (`deployments.<env>.json`, `apply-deployments.ps1`; nunca contra PRO, cuyo fichero es `observed`).
+- **Deployments de modelo OpenAI** (`deployments.<env>.json`, `apply-deployments.ps1`; también contra PRO desde el 2026-12-10, ADR-010: crea los que faltan y nunca modifica ni borra).
 - **Analyzers de Content Understanding**, por Copy API, en las cuentas primaria y secundaria (`cu-analyzers.json`, `copy-cu-analyzers.ps1`).
 - **Clasificadores y modelos de Document Intelligence**, por su propia Copy API (`di-artifacts.json` con `promote: true`, `copy-di-artifacts.ps1`).
 - **Validación** del destino frente al origen del salto (`validate-analyzer.ps1`, muestra fija de `infra/ai/validation/`).
@@ -50,7 +50,7 @@ Reglas que no se saltan:
 
 - Una versión nueva de analyzer o clasificador lleva **identificador nuevo**; sustituir uno existente (`-Force`) es decisión manual fuera del pipeline.
 - La configuración de BD **no se promociona por `Id`** (regla fija 4 del runbook): el pipeline exporta y compara, y solo con `applyMissingConfig` da de alta por clave natural las filas que faltan en el destino. Nunca actualiza ni borra (ADR-005).
-- PRO no cambia de recursos: `apply-deployments.ps1` no corre contra `prod`.
+- En PRO, `apply-deployments.ps1` solo crea los deployments declarados en `deployments.prod.json` que falten (ADR-010, 2026-12-10); no modifica ni borra los existentes. Antes no corría contra `prod` y un deployment nuevo había que crearlo a mano.
 
 ## 3. Mecanismo estándar: pipeline 832 "AI DocClassExt (AiArtifacts)"
 

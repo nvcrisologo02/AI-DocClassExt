@@ -27,7 +27,7 @@
          como "unmanaged" a titulo informativo; nunca se borran.
 
     Antes de tocar nada valida la coherencia del fichero: "intent" debe ser
-    "desired" (deployments.prod.json es "observed" y no se aplica) y cada
+    "desired" (tambien deployments.prod.json desde 2026-12-10, ADR-010) y cada
     nombre de contentUnderstandingDefaults debe existir en "accounts" de la
     misma cuenta. Los defaults de Content Understanding en si (PATCH
     /contentunderstanding/defaults) los fija build-analyzers.ps1, no este
@@ -43,7 +43,7 @@
     el PUT falla con InsufficientQuota y el deployment queda como "failed".
 
 .PARAMETER Environment
-    Entorno destino: dev o pre.
+    Entorno destino: dev, pre o prod. En prod lo lanza la pipeline; a mano, solo con -DryRun.
 .PARAMETER Account
     Nombres de cuenta a procesar (por defecto todas las de "accounts").
 .PARAMETER DryRun
@@ -64,7 +64,7 @@
     pwsh scripts/ai/apply-deployments.ps1 -Environment pre -Account srbaisrv01predocai -DryRun
 #>
 param(
-    [Parameter(Mandatory)][ValidateSet('dev', 'pre')][string]$Environment,
+    [Parameter(Mandatory)][ValidateSet('dev', 'pre', 'prod')][string]$Environment,
     [string[]]$Account,
     [switch]$DryRun,
     [switch]$WhatIf,
