@@ -36,12 +36,36 @@ public class DocumentoRepository : IDocumentoRepository
             .FirstOrDefaultAsync(d => d.SHA256 == sha256);
     }
 
-    public async Task<DocumentoEntity?> GetByMD5Async(string md5)
+    // AB#100951: el resolutor de markdown traia la entidad con Include(Resultado) para leer cuatro
+    // columnas; en el S0 esas lecturas por MD5 agotaban el CommandTimeout tras la limpieza nocturna.
+    public async Task<MarkdownPersistido?> GetMarkdownPersistidoAsync(string? sha256, string? md5)
     {
-        return await _context.Documentos
-            .Include(d => d.Resultado)
-            .FirstOrDefaultAsync(d => d.MD5 == md5);
+        if (!string.IsNullOrWhiteSpace(sha256))
+        {
+            var porSha = await ProyectarMarkdown(_context.Documentos.Where(d => d.SHA256 == sha256));
+            if (porSha is not null)
+            {
+                return porSha;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(md5))
+        {
+            return await ProyectarMarkdown(_context.Documentos.Where(d => d.MD5 == md5));
+        }
+
+        return null;
     }
+
+    private static Task<MarkdownPersistido?> ProyectarMarkdown(IQueryable<DocumentoEntity> filas)
+        => filas
+            .AsNoTracking()
+            .Select(d => new MarkdownPersistido(
+                d.NormalizacionMarkdownGzip,
+                d.NormalizacionMarkdownCompressed,
+                d.MarkdownPaginas,
+                d.MarkdownCompleto))
+            .FirstOrDefaultAsync();
 
     public async Task<DocumentoDuplicadoMd5?> GetDuplicadoByMD5Async(string md5)
     {

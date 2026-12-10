@@ -212,4 +212,51 @@ public sealed class DocumentoRepositoryMarkdownTests : IDisposable
         d.Estado.Should().Be("OK");
         d.ConfianzaGlobal.Should().Be(0.93);
     }
+
+    // AB#100951: el resolutor solo necesita las cuatro columnas de markdown; sin Include ni entidad.
+    [Fact]
+    public async Task GetMarkdownPersistidoAsync_PorSha_DevuelveColumnas()
+    {
+        await SembrarAsync("p1", GzipViejo, "b64", 7, true);
+
+        var m = await _repo.GetMarkdownPersistidoAsync("p1", null);
+
+        m.Should().NotBeNull();
+        m!.Gzip.Should().Equal(GzipViejo);
+        m.Base64.Should().Be("b64");
+        m.Paginas.Should().Be(7);
+        m.Completo.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task GetMarkdownPersistidoAsync_SinSha_UsaMd5()
+    {
+        await SembrarAsync("x", GzipNuevo, null, 2, false);
+
+        var m = await _repo.GetMarkdownPersistidoAsync(null, "md5-x");
+
+        m.Should().NotBeNull();
+        m!.Gzip.Should().Equal(GzipNuevo);
+        m.Paginas.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task GetMarkdownPersistidoAsync_ShaSinMarkdown_NoBuscaPorMd5()
+    {
+        await SembrarAsync("a", null, null, null, false);
+        await SembrarAsync("b", GzipNuevo, null, 3, true);
+
+        var m = await _repo.GetMarkdownPersistidoAsync("a", "md5-b");
+
+        m.Should().NotBeNull();
+        m!.Gzip.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetMarkdownPersistidoAsync_SinClaves_DevuelveNull()
+    {
+        var m = await _repo.GetMarkdownPersistidoAsync(null, " ");
+
+        m.Should().BeNull();
+    }
 }

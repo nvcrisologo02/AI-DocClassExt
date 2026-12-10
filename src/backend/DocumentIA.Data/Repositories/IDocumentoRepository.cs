@@ -14,12 +14,24 @@ public sealed record DocumentoDuplicadoMd5(int Id, string SHA256);
 /// </summary>
 public sealed record BlobExpirado(int Id, string RutaBlobStorage, long TamanoBytes);
 
+/// <summary>
+/// Las cuatro columnas de markdown persistido de un documento: lo unico que lee el resolutor de
+/// markdown. Sin la entidad ni su Resultado (AB#100951).
+/// </summary>
+public sealed record MarkdownPersistido(byte[]? Gzip, string? Base64, int? Paginas, bool Completo);
+
 public interface IDocumentoRepository
 {
     Task<DocumentoEntity?> GetByIdAsync(int id);
     Task<DocumentoEntity?> GetByGuidAsync(string guid);
     Task<DocumentoEntity?> GetBySHA256Async(string sha256);
-    Task<DocumentoEntity?> GetByMD5Async(string md5);
+
+    /// <summary>
+    /// Markdown persistido del documento, buscado por SHA256 y, si no se indica o no hay fila,
+    /// por MD5. Una fila encontrada por SHA256 se devuelve aunque no tenga markdown. Null si no
+    /// hay fila o no se indica ninguna clave (AB#100951).
+    /// </summary>
+    Task<MarkdownPersistido?> GetMarkdownPersistidoAsync(string? sha256, string? md5);
 
     /// <summary>
     /// Devuelve Id y SHA256 del documento con ese MD5 sin cargar la entidad ni su Resultado,

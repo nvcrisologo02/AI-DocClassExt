@@ -57,18 +57,11 @@ public class MarkdownResolverTests
             }));
 
     private void BdTiene(string markdown, int? paginas, bool completo)
-        => _repo.Setup(r => r.GetBySHA256Async("sha-1")).ReturnsAsync(new DocumentoEntity
-        {
-            SHA256 = "sha-1",
-            NormalizacionMarkdownGzip = MarkdownCompression.Compress(markdown),
-            MarkdownPaginas = paginas,
-            MarkdownCompleto = completo
-        });
+        => _repo.Setup(r => r.GetMarkdownPersistidoAsync("sha-1", "md5-1")).ReturnsAsync(new MarkdownPersistido(MarkdownCompression.Compress(markdown), null, paginas, completo));
 
     private void BdVacia()
     {
-        _repo.Setup(r => r.GetBySHA256Async("sha-1")).ReturnsAsync((DocumentoEntity?)null);
-        _repo.Setup(r => r.GetByMD5Async("md5-1")).ReturnsAsync((DocumentoEntity?)null);
+        _repo.Setup(r => r.GetMarkdownPersistidoAsync("sha-1", "md5-1")).ReturnsAsync((MarkdownPersistido?)null);
     }
 
     [Fact]
@@ -98,7 +91,7 @@ public class MarkdownResolverTests
 
         r.Markdown.Should().Be("# cache");
         r.Fuente.Should().Be(FuenteMarkdown.CacheEjecucion);
-        _repo.Verify(x => x.GetBySHA256Async(It.IsAny<string>()), Times.Never);
+        _repo.Verify(x => x.GetMarkdownPersistidoAsync(It.IsAny<string?>(), It.IsAny<string?>()), Times.Never);
         _layout.VerifyNoOtherCalls();
     }
 
@@ -138,14 +131,7 @@ public class MarkdownResolverTests
         // sin migrar y cualquier fila escrita por una version anterior tras una vuelta atras, en
         // las que solo existe la columna Base64 y no la binaria (Gzip).
         const string markdown = "# markdown historico";
-        _repo.Setup(r => r.GetBySHA256Async("sha-1")).ReturnsAsync(new DocumentoEntity
-        {
-            SHA256 = "sha-1",
-            NormalizacionMarkdownGzip = null,
-            NormalizacionMarkdownCompressed = MarkdownCompression.CompressToBase64(markdown),
-            MarkdownPaginas = 14,
-            MarkdownCompleto = true
-        });
+        _repo.Setup(r => r.GetMarkdownPersistidoAsync("sha-1", "md5-1")).ReturnsAsync(new MarkdownPersistido(null, MarkdownCompression.CompressToBase64(markdown), 14, true));
 
         var r = await _sut.ResolverAsync(NecesidadMarkdown.Completo(), Contexto());
 
@@ -160,12 +146,7 @@ public class MarkdownResolverTests
         // Migrado desde RecuperarMarkdownPersistidoActivityTests (AB#100255): la fila existe (el
         // documento ya se conoce por SHA256) pero no tiene ninguna de las dos columnas de markdown
         // pobladas. Debe tratarse igual que si no hubiera fila.
-        _repo.Setup(r => r.GetBySHA256Async("sha-1")).ReturnsAsync(new DocumentoEntity
-        {
-            SHA256 = "sha-1",
-            NormalizacionMarkdownGzip = null,
-            NormalizacionMarkdownCompressed = null
-        });
+        _repo.Setup(r => r.GetMarkdownPersistidoAsync("sha-1", "md5-1")).ReturnsAsync(new MarkdownPersistido(null, null, null, false));
         LayoutDevuelve("# recorte nuevo", 3);
 
         var r = await _sut.ResolverAsync(NecesidadMarkdown.Paginas(3), Contexto());
@@ -343,14 +324,7 @@ public class MarkdownResolverTests
     [Fact]
     public async Task BdPorMd5_CuandoNoHaySha()
     {
-        _repo.Setup(r => r.GetBySHA256Async("sha-1")).ReturnsAsync((DocumentoEntity?)null);
-        _repo.Setup(r => r.GetByMD5Async("md5-1")).ReturnsAsync(new DocumentoEntity
-        {
-            SHA256 = "otro",
-            NormalizacionMarkdownGzip = MarkdownCompression.Compress("# por md5"),
-            MarkdownPaginas = 14,
-            MarkdownCompleto = true
-        });
+        _repo.Setup(r => r.GetMarkdownPersistidoAsync("sha-1", "md5-1")).ReturnsAsync(new MarkdownPersistido(MarkdownCompression.Compress("# por md5"), null, 14, true));
 
         var r = await _sut.ResolverAsync(NecesidadMarkdown.Completo(), Contexto());
 
@@ -361,7 +335,7 @@ public class MarkdownResolverTests
     [Fact]
     public async Task ErrorDeBdAlLeer_SeTrataComoSinPersistido()
     {
-        _repo.Setup(r => r.GetBySHA256Async(It.IsAny<string>())).ThrowsAsync(new TimeoutException("sql"));
+        _repo.Setup(r => r.GetMarkdownPersistidoAsync(It.IsAny<string?>(), It.IsAny<string?>())).ThrowsAsync(new TimeoutException("sql"));
         LayoutDevuelve("# de layout", 3);
 
         var r = await _sut.ResolverAsync(NecesidadMarkdown.Paginas(3), Contexto());
