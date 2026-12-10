@@ -132,10 +132,60 @@ public class MarkdownModelsTests
     }
 
     [Fact]
-    public void CausaSinContenido_Detalle_SeRecortaAUnTamanoRazonable()
+    public void CausaSinContenido_DesdeExcepcion_DetalleLargo_SeRecortaA2000()
     {
-        var causa = CausaSinContenido.DesdeExcepcion(new InvalidOperationException(new string('x', 2000)));
+        // AB#100950: el cuerpo de DI tiene que llegar entero al Monitor; 300 lo cortaba.
+        var causa = CausaSinContenido.DesdeExcepcion(new InvalidOperationException(new string('x', 3000)));
 
-        causa.Detalle!.Length.Should().BeLessThanOrEqualTo(300);
+        causa.Detalle!.Length.Should().Be(2000);
+    }
+
+    // ========== AB#100950: Layout en estado failed ==========
+
+    [Fact]
+    public void CausaSinContenido_DesdeExcepcion_AnalisisFallidoDeServicio_EsLayoutErrorTransitorioConCodigo()
+    {
+        var causa = CausaSinContenido.DesdeExcepcion(new LayoutAnalisisFallidoException("InternalServerError", "x"));
+
+        causa.Motivo.Should().Be(MotivoSinContenido.LayoutError);
+        causa.CodigoServicio.Should().Be("InternalServerError");
+        causa.CodigoHttp.Should().BeNull();
+        causa.EsTransitoria.Should().BeTrue();
+        causa.Describir().Should().StartWith("LayoutError (InternalServerError): LayoutAnalisisFallidoException: x");
+    }
+
+    [Fact]
+    public void CausaSinContenido_DesdeExcepcion_AnalisisFallidoDeDocumento_NoEsTransitoria()
+    {
+        var causa = CausaSinContenido.DesdeExcepcion(new LayoutAnalisisFallidoException("InvalidContent", "x"));
+
+        causa.CodigoServicio.Should().Be("InvalidContent");
+        causa.EsTransitoria.Should().BeFalse();
+    }
+
+    [Fact]
+    public void CausaSinContenido_Etiqueta_MotivoConCodigoSinDetalle()
+    {
+        new CausaSinContenido { Motivo = MotivoSinContenido.LayoutError, CodigoServicio = "InternalServerError", Detalle = "d" }
+            .Etiqueta().Should().Be("LayoutError (InternalServerError)");
+        new CausaSinContenido { Motivo = MotivoSinContenido.LayoutError, CodigoHttp = 401, Detalle = "d" }
+            .Etiqueta().Should().Be("LayoutError (HTTP 401)");
+        new CausaSinContenido { Motivo = MotivoSinContenido.LayoutTimeout, Detalle = "d" }
+            .Etiqueta().Should().Be("LayoutTimeout");
+    }
+
+    [Theory]
+    [InlineData("InternalServerError", true)]
+    [InlineData("serviceunavailable", true)]
+    [InlineData("Timeout", true)]
+    [InlineData("TooManyRequests", true)]
+    [InlineData("canceled", true)]
+    [InlineData("InvalidContent", false)]
+    [InlineData("failed", false)]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    public void LayoutAnalisisFallido_EsCodigoDeServicio(string? codigo, bool esperado)
+    {
+        LayoutAnalisisFallidoException.EsCodigoDeServicio(codigo).Should().Be(esperado);
     }
 }

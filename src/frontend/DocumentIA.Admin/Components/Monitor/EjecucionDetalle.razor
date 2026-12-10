@@ -188,7 +188,21 @@ else
                         <span class="badge bg-secondary">Duplicado</span>
                     }
                 </div>
-                @if (!string.IsNullOrEmpty(Detalle.Resultado.MensajeError))
+                @if (!string.IsNullOrEmpty(Detalle.Resultado.MotivoError))
+                {
+                    @* AB#100950: el motivo como etiqueta y el mensaje completo plegado. *@
+                    <div class="mb-2">
+                        <span class="badge bg-danger">@Detalle.Resultado.MotivoError</span>
+                        @if (!string.IsNullOrEmpty(Detalle.Resultado.MensajeError))
+                        {
+                            <details class="small mt-1">
+                                <summary>Ver mensaje completo</summary>
+                                <div class="text-danger" style="white-space:pre-wrap;word-break:break-all">@Detalle.Resultado.MensajeError</div>
+                            </details>
+                        }
+                    </div>
+                }
+                else if (!string.IsNullOrEmpty(Detalle.Resultado.MensajeError))
                 {
                     <div class="text-danger small mb-2">@Detalle.Resultado.MensajeError</div>
                 }

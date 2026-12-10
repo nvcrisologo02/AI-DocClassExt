@@ -235,6 +235,7 @@ public class EjecucionesAdminFunction
             contrato.Resultado.ConfianzaExtraccion,
             contrato.Resultado.ConfianzaValidacion,
             contrato.Resultado.MensajeError,
+            contrato.Resultado.MotivoError,
             contrato.Resultado.ReutilizadaPorDuplicado,
             contrato.Resultado.MensajeReutilizacion
         };

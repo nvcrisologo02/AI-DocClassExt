@@ -48,7 +48,8 @@ public enum MotivoSinContenido
 /// <summary>Causa por la que una resolucion de markdown no trajo texto. Viaja con el resultado (AB#100880).</summary>
 public sealed class CausaSinContenido
 {
-    private const int MaxDetalle = 300;
+    // AB#100950: el cuerpo de DI tiene que llegar entero al Monitor.
+    private const int MaxDetalle = 2000;
 
     public MotivoSinContenido Motivo { get; set; }
 
@@ -58,10 +59,14 @@ public sealed class CausaSinContenido
     /// <summary>Codigo HTTP de la respuesta de Layout, si lo hubo.</summary>
     public int? CodigoHttp { get; set; }
 
-    /// <summary>Timeout, 429 o 5xx: merece reintento, no un error definitivo.</summary>
+    /// <summary>error.code de DI cuando el analisis termino en failed o canceled (AB#100950).</summary>
+    public string? CodigoServicio { get; set; }
+
+    /// <summary>Timeout, 429, 5xx o error de servicio de DI: merece reintento, no un error definitivo.</summary>
     [JsonIgnore]
     public bool EsTransitoria => Motivo == MotivoSinContenido.LayoutTimeout
-        || (Motivo == MotivoSinContenido.LayoutError && CodigoHttp is 429 or 500 or 502 or 503 or 504);
+        || (Motivo == MotivoSinContenido.LayoutError && CodigoHttp is 429 or 500 or 502 or 503 or 504)
+        || (Motivo == MotivoSinContenido.LayoutError && LayoutAnalisisFallidoException.EsCodigoDeServicio(CodigoServicio));
 
     /// <summary>Layout respondio y no habia texto: el unico caso de documento vacio de verdad.</summary>
     [JsonIgnore]
@@ -70,13 +75,25 @@ public sealed class CausaSinContenido
     /// <summary>Mensaje para el cliente y el operador cuando el fallo es de obtencion del texto.</summary>
     public string MensajeObtencionFallida() => $"No se pudo obtener el texto del documento: {Describir()}";
 
-    public string Describir()
+    /// <summary>Motivo con su codigo, sin detalle: la etiqueta del error en el Monitor (AB#100950).</summary>
+    public string Etiqueta()
     {
         var texto = Motivo.ToString();
         if (CodigoHttp.HasValue)
         {
             texto += $" (HTTP {CodigoHttp.Value})";
         }
+        else if (!string.IsNullOrWhiteSpace(CodigoServicio))
+        {
+            texto += $" ({CodigoServicio})";
+        }
+
+        return texto;
+    }
+
+    public string Describir()
+    {
+        var texto = Etiqueta();
 
         if (!string.IsNullOrWhiteSpace(Detalle))
         {
@@ -96,6 +113,7 @@ public sealed class CausaSinContenido
             OperationCanceledException => new CausaSinContenido { Motivo = MotivoSinContenido.LayoutTimeout, Detalle = detalle },
             LayoutRequestException { CodigoHttp: 415 } => new CausaSinContenido { Motivo = MotivoSinContenido.FormatoNoSoportado, CodigoHttp = 415, Detalle = detalle },
             LayoutRequestException layout => new CausaSinContenido { Motivo = MotivoSinContenido.LayoutError, CodigoHttp = layout.CodigoHttp, Detalle = detalle },
+            LayoutAnalisisFallidoException fallido => new CausaSinContenido { Motivo = MotivoSinContenido.LayoutError, CodigoServicio = fallido.CodigoServicio, Detalle = detalle },
             HttpRequestException http => new CausaSinContenido
             {
                 Motivo = MotivoSinContenido.LayoutError,

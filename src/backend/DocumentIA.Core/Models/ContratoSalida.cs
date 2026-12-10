@@ -715,6 +715,11 @@ public class ResultadoFinal
     /// <summary>Detalle del motivo cuando Estado = ERROR.</summary>
     public string? MensajeError { get; set; }
     /// <summary>
+    /// Motivo breve del fallo al obtener el texto, p. ej. "LayoutError (InternalServerError)".
+    /// Etiqueta del error en el Monitor; nulo si no hubo fallo de obtencion (AB#100950).
+    /// </summary>
+    public string? MotivoError { get; set; }
+    /// <summary>
     /// Confianza global final (normalmente mínimo entre clasificación, extracción y validación).
     /// </summary>
     public double ConfianzaGlobal { get; set; }

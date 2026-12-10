@@ -266,7 +266,7 @@ El orquestador invoca 21 activities en secuencia/paralelo (la tabla siguiente es
 
 #### 2.3.3 Azure Document Intelligence (DI)
 
-> Revisión 2026-11-22: `PollIntervalMs` y `TimeoutSeconds` no se leen (`DocumentIntelligenceSettings` solo tiene `UseInlineContent`); los valores son los implícitos del SDK.
+> Revisión 2026-11-22: `PollIntervalMs` y `TimeoutSeconds` no se leen (`DocumentIntelligenceSettings` solo tiene `UseInlineContent` y, desde AB#100950, `LayoutReintentosFailed` y `LayoutEsperaReintentoMs`; ver MANUAL_CONFIGURACION §9); los valores son los implícitos del SDK.
 
 **Uso:** Classification + Extraction fallback + Markdown layout
 

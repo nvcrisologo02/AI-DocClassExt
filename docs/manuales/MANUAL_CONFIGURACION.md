@@ -288,7 +288,7 @@ GDC__Endpoint / GDC__BypassSslValidation = https://... / false   (BypassSslValid
 SqlConnectionString, AzureWebJobsStorage, AzureStorageConnectionString = @Microsoft.KeyVault(...)
 ```
 
-Los 52 settings que fija `azure-pipelines.yml` para la Function App (los de arriba; los heredados sin efecto se retiraron del YAML en AB#101450, cifra contada el 2026-11-25 en el array `$settings` del stage Deploy Functions) están en INFRAESTRUCTURA_REAL_DESPLEGADA.md. No se fijan y rigen los defectos de clase: `CacheConfiguration:*` (caché de configuración), `Pipeline:MaxPaginasDocumento` (0 = sin límite), `HybridTdn:*`, `ClassificationPreparation:*`, `Extraction:InitialMarkdown:*`.
+Los 52 settings que fija `azure-pipelines.yml` para la Function App (los de arriba; los heredados sin efecto se retiraron del YAML en AB#101450, cifra contada el 2026-11-25 en el array `$settings` del stage Deploy Functions) están en INFRAESTRUCTURA_REAL_DESPLEGADA.md. No se fijan y rigen los defectos de clase: `CacheConfiguration:*` (caché de configuración), `Pipeline:MaxPaginasDocumento` (0 = sin límite), `HybridTdn:*`, `ClassificationPreparation:*`, `Extraction:InitialMarkdown:*`, `DocumentIntelligence:LayoutReintentosFailed` (2; 0 desactiva el reintento) y `DocumentIntelligence:LayoutEsperaReintentoMs` (2000). Estos dos últimos gobiernan el reintento del análisis de Layout cuando Document Intelligence lo devuelve en `failed` por un error del servicio (`InternalServerError`, `ServiceUnavailable`, `Timeout`, `TooManyRequests`) o en `canceled`; si se agotan, la ejecución acaba en `PENDIENTE_REINTENTO` (AB#100950).
 
 > **Recomendación:** usar Azure Key Vault references para secretos (`ApiKey`, `Password`, `SqlConnectionString`).
 

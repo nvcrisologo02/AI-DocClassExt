@@ -3240,6 +3240,8 @@ public class DocumentProcessOrchestratorTests
         var salida = await orchestrator.RunOrchestrator(context);
 
         salida.Resultado.Estado.Should().Be("SIN_CONTENIDO_DOCUMENTO");
+        // AB#100950: documento vacio de verdad, no es un fallo de obtencion: sin etiqueta de error.
+        salida.Resultado.MotivoError.Should().BeNull();
         salida.DatosExtraidos.Should().NotContainKey("Resumen");
         salida.DatosExtraidos.Should().NotContainKey("ResultadoPrompt");
 
@@ -3963,6 +3965,7 @@ public class DocumentProcessOrchestratorTests
         salida.Resultado.Estado.Should().Be("PENDIENTE_REINTENTO");
         salida.Resultado.MensajeError.Should().Be(
             "No se pudo obtener el texto del documento: LayoutTimeout: TimeoutException: Timeout esperando resultado de DI layout. Reintentar más tarde.");
+        salida.Resultado.MotivoError.Should().Be("LayoutTimeout");
         salida.Resultado.EstadoCalidad.Should().Be("ERROR");
         salida.Resultado.ConfianzaGlobal.Should().Be(0);
         salida.DatosExtraidos.Should().NotContainKey("Resumen");
@@ -3970,6 +3973,29 @@ public class DocumentProcessOrchestratorTests
         // Se persiste igual que hoy: la ejecucion debe seguir visible en el Monitor.
         context.GetActivityCallCount("PersistirActivity").Should().Be(1);
         context.GetLastActivityInput<PersistirInput>("PersistirActivity")!.Salida.Resultado.Estado.Should().Be("PENDIENTE_REINTENTO");
+    }
+
+    [Fact]
+    public async Task RunOrchestrator_ClasificacionSinContenidoPorLayoutFailedDeServicio_CierraEnPendienteReintento()
+    {
+        // AB#100950: ejecucion 116276 de PRO (13/10). DI devolvio el analisis en failed con
+        // InternalServerError y el proveedor agoto sus reintentos: es un fallo del servicio.
+        var orchestrator = CreateOrchestrator();
+        var context = ContextoClasificacionSinContenido(new CausaSinContenido
+        {
+            Motivo = MotivoSinContenido.LayoutError,
+            CodigoServicio = "InternalServerError",
+            Detalle = "LayoutAnalisisFallidoException: DI layout terminó en estado 'failed'."
+        });
+
+        var salida = await orchestrator.RunOrchestrator(context);
+
+        salida.Resultado.Estado.Should().Be("PENDIENTE_REINTENTO");
+        salida.Resultado.MensajeError.Should()
+            .StartWith("No se pudo obtener el texto del documento: LayoutError (InternalServerError): ")
+            .And.EndWith(". Reintentar más tarde.");
+        salida.Resultado.MotivoError.Should().Be("LayoutError (InternalServerError)");
+        salida.DetalleEjecucion.Seguimiento.Estado.Should().Be("PendienteReintento");
     }
 
     [Fact]
@@ -4133,6 +4159,54 @@ public class DocumentProcessOrchestratorTests
         promptInput.CausaSinMarkdown!.CodigoHttp.Should().Be(401);
         context.GetActivityCallCount("PersistirActivity").Should().Be(1);
         context.GetLastActivityInput<PersistirInput>("PersistirActivity")!.Salida.Resultado.Estado.Should().Be("ERROR");
+    }
+
+    [Fact]
+    public async Task RunOrchestrator_PromptSinContenidoYLuegoExcepcion_NoDejaMotivoErrorResidual()
+    {
+        // AB#100950 (revision final): la ruta de prompt fija MotivoError y sigue; si despues una
+        // actividad lanza, el catch general cierra en ERROR con otro mensaje y la etiqueta no debe
+        // quedarse con el motivo anterior.
+        var orchestrator = CreateOrchestrator();
+        var entrada = BuildEntrada();
+        entrada.Instrucciones.ForzarResumenPorDefecto = true;
+        var context = new FakeTaskOrchestrationContext(entrada);
+        var causa = new CausaSinContenido { Motivo = MotivoSinContenido.LayoutError, CodigoServicio = "InternalServerError", Detalle = "d" };
+
+        context.SetupActivity("NormalizarActivity", BuildNormalizarResult());
+        context.SetupActivity("VerificarDuplicadoActivity", false);
+        context.SetupActivity("SubirBlobActivity", "documents/sin-texto.pdf");
+        context.SetupActivity("PrepararDocumentoClasificacionActivity", new PrepararDocumentoClasificacionResultado
+        {
+            BlobPathClasificacion = "documents-clasif/2026/10/recorte.pdf",
+            TotalPaginas = 1,
+            PaginasIncluidas = 1,
+            RecorteAplicado = false
+        });
+        context.SetupActivity("ObtenerMarkdownActivity", MarkdownSinTexto(causa));
+        var clasificacionSinTexto = BuildClasificacionOk();
+        clasificacionSinTexto.ContentExtraido = null;
+        context.SetupActivity("ClasificarActivity", clasificacionSinTexto);
+        context.SetupActivity("ResolverTipologiaActivity", BuildTipologia(extractionEnabled: true));
+        context.SetupActivity("ExtraerActivity", new global::DocumentIA.Core.Models.ExtraccionResultado
+        {
+            Modelo = "gpt",
+            DatosExtraidos = new Dictionary<string, object>()
+        });
+        context.SetupActivityThrow("ValidarActivity", new InvalidOperationException("boom en validar"));
+        context.SetupActivity("PromptActivity", new PromptResultado
+        {
+            SinContenido = true,
+            CausaSinContenido = causa,
+            Error = causa.MensajeObtencionFallida(),
+            Modelo = "gpt-5-mini"
+        });
+
+        var salida = await orchestrator.RunOrchestrator(context);
+
+        salida.Resultado.Estado.Should().Be("ERROR");
+        salida.Resultado.MensajeError.Should().Contain("boom en validar");
+        salida.Resultado.MotivoError.Should().BeNull();
     }
 
     [Fact]
