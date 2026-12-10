@@ -399,7 +399,7 @@ customMetrics
 
 | Motivo | Estado | Acción del operador |
 |---|---|---|
-| `LayoutTimeout`, `LayoutError (HTTP 429/5xx)` | `PENDIENTE_REINTENTO` | Reintentar más tarde; si persiste, revisar salud y timeout del recurso de DI |
+| `LayoutTimeout`, `LayoutError (HTTP 429/5xx)`, `LayoutError (InternalServerError)` y demás códigos de servicio de un análisis `failed` (AB#100950) | `PENDIENTE_REINTENTO` | Reintentar más tarde; si persiste, revisar salud y timeout del recurso de DI |
 | `LayoutError (HTTP 400)` con `InvalidContent` | `ERROR` | Este incidente: blob no descargable por DI o contenido corrupto (pasos de abajo) |
 | `LayoutError (HTTP 401/403)` | `ERROR` | Credenciales o rol del recurso de DI en `ModeloConfigs`; no reclamar al remitente |
 | `FormatoNoSoportado` (HTTP 415) | `ERROR` | Pedir el documento en un formato soportado |

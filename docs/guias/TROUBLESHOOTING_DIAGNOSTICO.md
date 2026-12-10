@@ -590,6 +590,8 @@ Desde AB#100880 este estado **se reserva al documento vacío de verdad**. Si lo 
 | `LayoutError (HTTP 429)` o `(HTTP 5xx)` | `PENDIENTE_REINTENTO` | Reintentar más tarde; revisar la salud y cuota del recurso de Document Intelligence |
 | `LayoutError (HTTP 400)` con `InvalidContent` | `ERROR` | DI no pudo descargar el blob (SAS, red, Private Link) o el contenido está corrupto: ver runbook de incidentes, caso 5 |
 | `LayoutError (HTTP 401)` o `(HTTP 403)` | `ERROR` | Credenciales o rol del recurso de DI; revisar `ModeloConfigs` del entorno y el endpoint efectivo (histórico: hasta el 2026-09-22 el layout de dev apuntaba al DI de PRO; ahora cada entorno resuelve su DI por alias) |
+| `LayoutError (InternalServerError)`, `(ServiceUnavailable)`, `(Timeout)`, `(TooManyRequests)` o `(canceled)` | `PENDIENTE_REINTENTO` | DI devolvió el análisis en `failed` o `canceled` por un fallo suyo y el proveedor agotó sus reintentos (`DocumentIntelligence__LayoutReintentosFailed`, AB#100950): reintentar más tarde; si se repite, revisar la salud del recurso de DI |
+| `LayoutError (<otro código>)`, p. ej. `(InvalidContent)` en un análisis `failed` | `ERROR` | El documento no se puede analizar: no se reintenta; revisar el contenido |
 | `LayoutError` sin código | `ERROR` | Excepción no HTTP (DNS, configuración del modelo de layout): el tipo de excepción va en el mensaje |
 | `FormatoNoSoportado` | `ERROR` | DI rechaza el formato (HTTP 415): convertir el documento a un formato soportado |
 | `SinFuente` | `ERROR` | La ejecución no tenía `blobPath` ni base64: revisar la subida a blob y la petición |
