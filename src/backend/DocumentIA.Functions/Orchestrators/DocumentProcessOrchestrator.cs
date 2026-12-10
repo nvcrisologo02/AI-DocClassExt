@@ -3058,6 +3058,8 @@ public class DocumentProcessOrchestrator
             logger.LogError(ex, "Error durante el procesamiento");
             salida.Resultado.Estado = "ERROR";
             salida.Resultado.MensajeError = ex.Message;
+            // AB#100950: la etiqueta de un cierre por falta de texto anterior no describe esta excepcion.
+            salida.Resultado.MotivoError = null;
             salida.DetalleEjecucion.Postproceso.Inconsistencias.Add($"Error: {ex.Message}");
             FinalizarSeguimiento("Failed", ex.Message);
         }

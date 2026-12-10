@@ -17,7 +17,7 @@ Commit 1: reintento y estado final.
 
 1. Nueva excepción `LayoutAnalisisFallidoException` en Core, con `CodigoServicio` (el `error.code` de DI, o el estado si no lo hay) y `EsErrorDeServicio`. Son de servicio `InternalServerError`, `ServiceUnavailable`, `Timeout`, `TooManyRequests` y el estado `canceled`; el resto (`InvalidRequest`, `InvalidContent`, `InvalidArgument`…) es error del documento.
 2. Proveedor: ante `failed` o `canceled` se lee `error.code`. Si es de servicio y quedan intentos, se espera y se relanza el análisis completo (POST y sondeo) con su propio plazo. Si no es de servicio, o se agotan los intentos, se lanza `LayoutAnalisisFallidoException`. Cada reintento deja un `LogWarning` con el código y el número de intento.
-3. Configuración en `DocumentIntelligenceSettings` (sección `DocumentIntelligence`): `LayoutReintentosFailed` (2 por defecto, 0 lo desactiva) y `LayoutEsperaReintentoMs` (2000 por defecto). Con estos valores por defecto no hace falta ningún app setting nuevo; se documentan en `FUENTE_VERDAD_CONFIGURACION.md`.
+3. Configuración en `DocumentIntelligenceSettings` (sección `DocumentIntelligence`): `LayoutReintentosFailed` (2 por defecto, 0 lo desactiva) y `LayoutEsperaReintentoMs` (2000 por defecto). Con estos valores por defecto no hace falta ningún app setting nuevo; se documentan en `docs/manuales/MANUAL_CONFIGURACION.md` §9, que es donde viven los ajustes `DocumentIntelligence__*` (nota de implementación: la primera versión de este diseño apuntaba a `FUENTE_VERDAD_CONFIGURACION.md`, que no trata app settings).
 4. `CausaSinContenido` incorpora `CodigoServicio` (string?). `DesdeExcepcion` mapea la nueva excepción a `LayoutError` con ese código. `EsTransitoria` suma `LayoutError` con código de servicio. `Describir()` produce `LayoutError (InternalServerError): …`.
 5. Resultado: con los reintentos agotados, la ejecución acaba en PENDIENTE_REINTENTO por la ruta que ya existe (`ResolverCierreSinContenido`). Un `failed` por error del documento sigue terminando en ERROR.
 
@@ -38,9 +38,9 @@ Commit 2: Monitor.
 
 - Clasificación con DI (`AzureDocumentIntelligenceClasificarProvider`, línea 119): tiene el mismo patrón, pero no forma parte del bug. Se anota como posible WI, sin crearlo.
 - Coste: un reintento vuelve a facturar las páginas de Layout. Con 2 intentos como máximo y unos 4 casos al día, es despreciable.
-- Latencia: hasta 2 × (espera + análisis) más antes de llegar a PENDIENTE_REINTENTO; queda dentro del plazo de la actividad.
+- Latencia: hasta 2 × (espera + análisis) más por cada llamada a Layout. Con un `failed` persistente, el Layout previo a la clasificación y el salvavidas de `HybridTdnClasificarProvider.EnsureMarkdownContextAsync` llaman los dos, así que salen hasta 6 análisis por ejecución (antes 2) y, en el peor caso, unos 6 min dentro de `ClasificarActivity` con `TimeoutSeconds = 120`. Queda por debajo del `functionTimeout` por defecto (30 min). Evitar la segunda tanda (que el salvavidas no llame a Layout si ya hay una causa de fallo) queda como mejora posible, fuera de esta rama.
 - Validación en DEV simulando el `failed` y comprobación en PRO tras la release (criterio 5 del bug): no se hace en esta rama.
 
 ## Impacto documental previsto
 
-Técnica: `docs/referencias/FUENTE_VERDAD_CONFIGURACION.md` (dos claves nuevas). Funcional: `docs/02_ANALISIS_FUNCIONAL.md`, si describe los estados ante fallo de Layout (se comprueba al cerrar). Arquitectura y explotación: ninguno previsto (`TROUBLESHOOTING_DIAGNOSTICO.md` se revisa al cerrar).
+Técnica: `docs/manuales/MANUAL_CONFIGURACION.md` y `docs/guias/PERFORMANCE_TUNING.md` (dos claves nuevas), `docs/contratos/CONTRATO_API_HTTP.md` y `docs/03_DISENO_TECNICO_DETALLADO.md` (`MotivoError` y el motivo nuevo). Funcional: `docs/02_ANALISIS_FUNCIONAL.md`, si describe los estados ante fallo de Layout (se comprueba al cerrar). Arquitectura y explotación: ninguno previsto (`TROUBLESHOOTING_DIAGNOSTICO.md` se revisa al cerrar).

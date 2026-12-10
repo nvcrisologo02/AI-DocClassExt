@@ -4162,6 +4162,54 @@ public class DocumentProcessOrchestratorTests
     }
 
     [Fact]
+    public async Task RunOrchestrator_PromptSinContenidoYLuegoExcepcion_NoDejaMotivoErrorResidual()
+    {
+        // AB#100950 (revision final): la ruta de prompt fija MotivoError y sigue; si despues una
+        // actividad lanza, el catch general cierra en ERROR con otro mensaje y la etiqueta no debe
+        // quedarse con el motivo anterior.
+        var orchestrator = CreateOrchestrator();
+        var entrada = BuildEntrada();
+        entrada.Instrucciones.ForzarResumenPorDefecto = true;
+        var context = new FakeTaskOrchestrationContext(entrada);
+        var causa = new CausaSinContenido { Motivo = MotivoSinContenido.LayoutError, CodigoServicio = "InternalServerError", Detalle = "d" };
+
+        context.SetupActivity("NormalizarActivity", BuildNormalizarResult());
+        context.SetupActivity("VerificarDuplicadoActivity", false);
+        context.SetupActivity("SubirBlobActivity", "documents/sin-texto.pdf");
+        context.SetupActivity("PrepararDocumentoClasificacionActivity", new PrepararDocumentoClasificacionResultado
+        {
+            BlobPathClasificacion = "documents-clasif/2026/10/recorte.pdf",
+            TotalPaginas = 1,
+            PaginasIncluidas = 1,
+            RecorteAplicado = false
+        });
+        context.SetupActivity("ObtenerMarkdownActivity", MarkdownSinTexto(causa));
+        var clasificacionSinTexto = BuildClasificacionOk();
+        clasificacionSinTexto.ContentExtraido = null;
+        context.SetupActivity("ClasificarActivity", clasificacionSinTexto);
+        context.SetupActivity("ResolverTipologiaActivity", BuildTipologia(extractionEnabled: true));
+        context.SetupActivity("ExtraerActivity", new global::DocumentIA.Core.Models.ExtraccionResultado
+        {
+            Modelo = "gpt",
+            DatosExtraidos = new Dictionary<string, object>()
+        });
+        context.SetupActivityThrow("ValidarActivity", new InvalidOperationException("boom en validar"));
+        context.SetupActivity("PromptActivity", new PromptResultado
+        {
+            SinContenido = true,
+            CausaSinContenido = causa,
+            Error = causa.MensajeObtencionFallida(),
+            Modelo = "gpt-5-mini"
+        });
+
+        var salida = await orchestrator.RunOrchestrator(context);
+
+        salida.Resultado.Estado.Should().Be("ERROR");
+        salida.Resultado.MensajeError.Should().Contain("boom en validar");
+        salida.Resultado.MotivoError.Should().BeNull();
+    }
+
+    [Fact]
     public async Task RunOrchestrator_TipologiaDesconocidaYPromptSinContenidoPorTimeout_CierraEnPendienteReintento()
     {
         // Cruce con la salida temprana por tipologia desconocida (AB#100028): la causa transitoria
