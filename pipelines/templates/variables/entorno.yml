@@ -34,7 +34,7 @@ variables:
     - name: DI_USE_INLINE_CONTENT
       value: 'true'
     - name: BLOB_RETENTION_BATCH_SIZE
-      value: '2000'
+      value: '1000'
     # promptDefaultsModelKey: modelo por defecto de las tipologias que no fijan ModelKey (PromptDefaults:ModelKey, AB#99938). Vacio no vale: la resolucion falla. Luna en los tres entornos desde v1.2.0 (ADR-004).
     - name: PROMPT_DEFAULTS_MODEL_KEY
       value: 'prompt.gpt56-luna'
@@ -64,7 +64,7 @@ variables:
     - name: DI_USE_INLINE_CONTENT
       value: 'true'
     - name: BLOB_RETENTION_BATCH_SIZE
-      value: '2000'
+      value: '1000'
     - name: PROMPT_DEFAULTS_MODEL_KEY
       value: 'prompt.gpt56-luna'
     - name: SQL_SERVER_NAME
@@ -93,7 +93,7 @@ variables:
     - name: DI_USE_INLINE_CONTENT
       value: 'false'
     - name: BLOB_RETENTION_BATCH_SIZE
-      value: '5000'
+      value: '1000'
     - name: PROMPT_DEFAULTS_MODEL_KEY
       value: 'prompt.gpt56-luna'
     - name: SQL_SERVER_NAME

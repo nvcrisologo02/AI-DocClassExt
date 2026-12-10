@@ -670,7 +670,7 @@ Configuracion global en Functions (app settings de la Function App):
 |---|---|---|
 | `BlobRetentionCleanupCron` | `0 0 3 * * *` | Cron del `BlobCleanupTimerTrigger`. Sin el setting el host no indexa el trigger y no hay limpieza. |
 | `BlobRetention__DefaultDays` | `2` | Dias de retencion por defecto. Sin el setting, `PersistirActivity` no pone `FechaExpiracionBlob` y nada caduca. |
-| `BlobRetention__BatchSize` | DEV y PRE `2000`, PRO `5000` | Documentos por ciclo. Sin el setting, el codigo usa 200. |
+| `BlobRetention__BatchSize` | `1000` en los tres entornos | Documentos por lote. El codigo acota el lote a 1000 (un valor heredado de 2000 o 5000 se trata como 1000) y encadena hasta 10 lotes por ciclo mientras vengan llenos y sin errores (AB#100951). Sin el setting, el codigo usa 200. |
 
 `appsettings.json` de Functions no se carga en Azure: estos valores solo existen como app settings. Los crean los pipelines 802 y 799 (AB#100983) con `ensure-app-settings.ps1`, que no pisa un valor existente, y el contrato `scripts/config/azure-appsettings-contract.json` los exige.
 

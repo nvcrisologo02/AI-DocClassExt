@@ -30,9 +30,9 @@ variables:
     # gcHeapHardLimitPercent: tope del heap del GC por proceso en hexadecimal (28 = 40 %). Host y worker suman 80 % del contenedor (AB#100814).
     - name: gcHeapHardLimitPercent
       value: '28'
-    # blobRetentionBatchSize: lote del BlobCleanupTimerTrigger (AB#100983). PRO usa 5000 desde v1.0.0 (AB#100868).
+    # blobRetentionBatchSize: lote del BlobCleanupTimerTrigger (AB#100983). 1000 en los tres entornos; el codigo acota a 1000 aunque el app setting existente diga mas (AB#100951).
     - name: blobRetentionBatchSize
-      value: '2000'
+      value: '1000'
     # promptDefaultsModelKey: modelo por defecto de las tipologias que no fijan ModelKey (PromptDefaults:ModelKey, AB#99938). Vacio no vale: la resolucion falla. Luna en los tres entornos desde v1.2.0 (ADR-004).
     - name: promptDefaultsModelKey
       value: 'prompt.gpt56-luna'
@@ -48,7 +48,7 @@ variables:
     - name: gcHeapHardLimitPercent
       value: '28'
     - name: blobRetentionBatchSize
-      value: '2000'
+      value: '1000'
     - name: promptDefaultsModelKey
       value: 'prompt.gpt56-luna'
   - ${{ if eq(parameters.targetEnvironment, 'prod') }}:
@@ -63,7 +63,7 @@ variables:
     - name: gcHeapHardLimitPercent
       value: '28'
     - name: blobRetentionBatchSize
-      value: '5000'
+      value: '1000'
     - name: promptDefaultsModelKey
       value: 'prompt.gpt56-luna'
   # Endpoints de IA por entorno (AI_*): fuente unica compartida con azure-pipelines.yml.
