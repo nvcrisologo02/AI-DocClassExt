@@ -1,6 +1,6 @@
 # Monitoreo y Alertas — Configuración REAL
 
-> Última revisión: 2026-11-22 (AB#101447, contraste con el código de `DocumentIA.Functions`, los pipelines `azure-pipelines*.yml`, `create-monitor-alerts.ps1`, `create-db-capacity-alert.ps1` e INFRAESTRUCTURA_REAL_DESPLEGADA.md). Las alertas de memoria de PRO (AB#100815, develop dff86b1) están recogidas. El script gestiona 9 scheduled query rules (no 5). Se añade la telemetría de `AOAI.*`, `CU.RetryFailover`, `Classification.HybridTDN` y `Classification.Embeddings`. Modelo generativo por entorno: DEV `gpt-5.6-luna` (ADR-004, desde el 2026-11-20); PRE y PRO siguen en el deployment `gpt-4o-mini` (= gpt-4.1-mini) hasta la siguiente release. Estado vivo comprobado en Azure el 2026-11-23: las 9 scheduled query rules y las 3 alertas de métrica (`srbalertmemprodocai`, `srbalertcpuprodocai`, `srbalertstoprodocai`) están habilitadas, el action group `srbagoperprodocai` está habilitado con un receptor de correo, y PRO tiene dos workbooks («DocumentIA Libro - 29/5/2026» y «DocumentIA - CU Performance») y el dashboard «srbappiprodocai Dashboard».
+> Última revisión: 2026-12-11 (AB#101246, niveles y muestreo del worker aislado y cómo consultar sus trazas). Revisión previa: 2026-11-22 (AB#101447, contraste con el código de `DocumentIA.Functions`, los pipelines `azure-pipelines*.yml`, `create-monitor-alerts.ps1`, `create-db-capacity-alert.ps1` e INFRAESTRUCTURA_REAL_DESPLEGADA.md). Las alertas de memoria de PRO (AB#100815, develop dff86b1) están recogidas. El script gestiona 9 scheduled query rules (no 5). Se añade la telemetría de `AOAI.*`, `CU.RetryFailover`, `Classification.HybridTDN` y `Classification.Embeddings`. Modelo generativo por entorno: DEV `gpt-5.6-luna` (ADR-004, desde el 2026-11-20); PRE y PRO siguen en el deployment `gpt-4o-mini` (= gpt-4.1-mini) hasta la siguiente release. Estado vivo comprobado en Azure el 2026-11-23: las 9 scheduled query rules y las 3 alertas de métrica (`srbalertmemprodocai`, `srbalertcpuprodocai`, `srbalertstoprodocai`) están habilitadas, el action group `srbagoperprodocai` está habilitado con un receptor de correo, y PRO tiene dos workbooks («DocumentIA Libro - 29/5/2026» y «DocumentIA - CU Performance») y el dashboard «srbappiprodocai Dashboard».
 
 **Estado:** ✅ Verificado en código (2026-06-10; contraste con el repo 2026-11-22); alertas de Azure Monitor y action group verificados en Azure (2026-08-04, AB#99083)  
 **Fuente:** `src/backend/DocumentIA.Functions/` + `azure-pipelines*.yml` + `scripts/observability/create-monitor-alerts.ps1`  
@@ -14,7 +14,7 @@
 - **Component:** `srbappiprodocai`
 - **Connection String:** `InstrumentationKey=c57c6166…` (recortada a propósito; el valor completo está en el Overview del recurso `srbappiprodocai`. Según Microsoft Learn la ikey no es un token de seguridad, pero permite enviar telemetría al recurso, por eso no se publica entera. Decisión AB#101451, 2026-11-25)
 - **Estado:** ✅ Habilitado en producción
-- **Sampling:** ✅ Habilitado (20 events/sec, excludes "Request" type)
+- **Sampling:** ✅ Habilitado en el host (20 events/sec, excludes "Request" type) y en el worker (adaptativo, 5 items/seg; trazas y excepciones excluidas). Ver «Worker aislado (Program.cs)»
 - **Live Metrics:** ✅ Habilitado
 
 ### Eventos Telemetría Registrados
@@ -141,6 +141,46 @@ Prompt.Trace (evento)
 - ⚠️ Microsoft logs = `Warning` (solo errores serios)
 - 🟡 Durable Tasks = `Warning` (no verbose)
 - 🟡 Sampling = 20 events/sec (algunos eventos pueden omitirse en picos)
+
+`host.json` solo gobierna lo que emite el host de Functions (`Function.*`, `Host.*`, `DurableTask.*`). La entrada `"DocumentIA": "Information"` que lleva el fichero real no tiene efecto sobre el código propio: en el modelo aislado los logs de `ILogger<T>` salen del worker directamente a Application Insights.
+
+### Worker aislado (Program.cs)
+
+El registro está en `DocumentIA.Functions/Services/WorkerApplicationInsightsExtensions.cs` (AB#101246) y lo cubre `WorkerApplicationInsightsExtensionsTests`.
+
+| Aspecto | Comportamiento |
+|---|---|
+| Nivel de las categorías `DocumentIA.*` | `Information` o superior llega a Application Insights |
+| Nivel del resto de categorías del worker (`Microsoft.*`, `Azure.*`, …) | `Warning` o superior (regla por defecto del SDK, se conserva) |
+| Muestreo adaptativo del worker | 5 items/seg por instancia; `Trace` y `Exception` excluidos (no se muestrean); `Event` con su propio cupo de 5 items/seg; dependencias y el resto, muestreados |
+| Consola / Log Stream | `Information` o superior de todas las categorías (sin cambios) |
+
+Hasta el despliegue de AB#101246 el worker solo enviaba `Warning` o superior y muestreaba también trazas y excepciones. Estado por entorno: comprobado en DEV y PRE el 2026-12-11 que con la versión anterior llegan `Warning` y `Error` y ninguna `Information`; PRO no comprobado (requiere PIM).
+
+**Cómo consultar las trazas del código propio**
+
+- La categoría del worker va en `customDimensions.CategoryName`. `customDimensions.Category` solo lo rellena el host.
+- Un `LogWarning(ex, …)` o `LogError(ex, …)` va a la tabla `exceptions` (mensaje en `customDimensions.FormattedMessage`), no a `traces`.
+- `sdkVersion startswith "azurefunctions-netiso"` distingue lo que envía el worker de lo que envía el host (`azurefunctions: 4.x`).
+
+```kusto
+union traces, exceptions
+| where timestamp > ago(1h)
+| extend categoria = tostring(customDimensions.CategoryName)
+| where categoria startswith "DocumentIA"
+| extend mensaje = iff(itemType == "exception", tostring(customDimensions.FormattedMessage), message)
+| project timestamp, itemType, severityLevel, categoria, mensaje, operation_Id
+| order by timestamp desc
+```
+
+Volumen de trazas del worker por nivel, para vigilar la ingestión tras el cambio:
+
+```kusto
+traces
+| where timestamp > ago(7d) and sdkVersion startswith "azurefunctions-netiso"
+| summarize filas = count(), bytes = sum(_BilledSize) by bin(timestamp, 1d), severityLevel
+| order by timestamp asc
+```
 
 ---
 

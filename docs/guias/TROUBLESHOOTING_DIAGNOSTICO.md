@@ -660,6 +660,17 @@ traces
    | summarize Count=count(), Errors=countif(severityLevel >= 3) by operation_Name
    ```
 
+4. **Por categoría del código propio (`DocumentIA.*`):** la categoría del worker va en `customDimensions.CategoryName` (no en `Category`, que solo rellena el host), y los avisos registrados con excepción están en `exceptions`, no en `traces` (AB#101246).
+   ```kusto
+   union traces, exceptions
+   | where timestamp > ago(1h)
+   | where tostring(customDimensions.CategoryName) startswith "DocumentIA"
+   | extend mensaje = iff(itemType == "exception", tostring(customDimensions.FormattedMessage), message)
+   | project timestamp, itemType, severityLevel, tostring(customDimensions.CategoryName), mensaje
+   | order by timestamp desc
+   ```
+   Desde AB#101246 las categorías `DocumentIA.*` llegan desde `Information`; el resto del worker, desde `Warning`. Detalle en [MONITOREO_ALERTAS_REAL.md](../observabilidad/MONITOREO_ALERTAS_REAL.md), «Worker aislado (Program.cs)».
+
 **Filtrar por severity:**
 - Level 0-1: Verbose/Info (ruido, ignorar normalmente)
 - Level 2: Warning (revisar si hay patrón)

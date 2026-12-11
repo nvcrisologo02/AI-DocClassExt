@@ -84,8 +84,7 @@ var host = new HostBuilder()
         services.AddSingleton(jsonOpts);
 
         // Application Insights
-        services.AddApplicationInsightsTelemetryWorkerService();
-        services.ConfigureFunctionsApplicationInsights();
+        services.AddWorkerApplicationInsights();
         services.AddSingleton<ITelemetryService, ApplicationInsightsTelemetryService>();
 
         // Database Context
