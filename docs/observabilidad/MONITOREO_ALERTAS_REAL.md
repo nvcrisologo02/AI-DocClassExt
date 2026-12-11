@@ -33,7 +33,7 @@
 | `CU.TransientError` | attempt, statusCode, tipologia | - | `AzureContentUnderstandingProvider.cs` |
 | `CU.HardTimeout` | tipologia, modelKey, attempt, hardTimeoutSeconds | - | `AzureContentUnderstandingProvider.cs` |
 | `Prompt.Trace` | provider, operation, tipologia, modelKey, deployment, systemPromptSha256, userPromptSha256 | systemPromptLength, userPromptLength | `PromptTraceTelemetryService.cs` |
-| `BlobCleanupCycle` | source | blobs_procesados, blobs_eliminados, blobs_error, bytes_liberados | `BlobCleanupTimerTrigger.cs` |
+| `BlobCleanupCycle` | source | lotes, blobs_procesados, blobs_eliminados, blobs_no_encontrados, blobs_error, bytes_liberados (`lotes` cuenta tambien la ultima consulta, aunque venga vacia; hasta 10 lotes de 1000 por ciclo, AB#100951) | `BlobCleanupTimerTrigger.cs` |
 
 ---
 
