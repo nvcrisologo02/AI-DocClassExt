@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 
 namespace DocumentIA.Tests.Admin.Components;
 
-public class MonitorMatrizTests : TestContext
+public class MonitorMatrizTests : BunitContext
 {
     private static List<MatrizCeldaDto> Matriz() =>
     [
@@ -22,7 +22,7 @@ public class MonitorMatrizTests : TestContext
     [Fact]
     public void Estados_SeTomanDeLosDatosYNoDeUnaListaFija()
     {
-        var cut = RenderComponent<MonitorMatriz>(p => p.Add(c => c.Celdas, Matriz()));
+        var cut = Render<MonitorMatriz>(p => p.Add(c => c.Celdas, Matriz()));
 
         cut.Markup.Should().Contain("VALIDACION_CON_ERRORES");
     }
@@ -31,7 +31,7 @@ public class MonitorMatrizTests : TestContext
     public void Celda_AlPulsarlaEmiteElCruceDeProcesoYCalidad()
     {
         (string Proceso, string Calidad)? emitido = null;
-        var cut = RenderComponent<MonitorMatriz>(p => p
+        var cut = Render<MonitorMatriz>(p => p
             .Add(c => c.Celdas, Matriz())
             .Add(c => c.CeldaSeleccionada, ((string, string) v) => emitido = v));
 
@@ -44,7 +44,7 @@ public class MonitorMatrizTests : TestContext
     [Fact]
     public void CeldaSinDatos_NoOfreceNavegacion()
     {
-        var cut = RenderComponent<MonitorMatriz>(p => p.Add(c => c.Celdas, Matriz()));
+        var cut = Render<MonitorMatriz>(p => p.Add(c => c.Celdas, Matriz()));
 
         // VALIDACION_CON_ERRORES no tiene celda de calidad OK.
         cut.FindAll("button").Should().NotContain(b => b.TextContent.Trim() == "0");
@@ -53,7 +53,7 @@ public class MonitorMatrizTests : TestContext
     [Fact]
     public void SinCeldas_MuestraMensajeDePeriodoVacio()
     {
-        var cut = RenderComponent<MonitorMatriz>(p => p.Add(c => c.Celdas, []));
+        var cut = Render<MonitorMatriz>(p => p.Add(c => c.Celdas, []));
 
         cut.Markup.Should().Contain("Sin datos en el período");
     }
@@ -61,7 +61,7 @@ public class MonitorMatrizTests : TestContext
     [Fact]
     public void TotalDeFila_SumaLasTresCalidades()
     {
-        var cut = RenderComponent<MonitorMatriz>(p => p.Add(c => c.Celdas, Matriz()));
+        var cut = Render<MonitorMatriz>(p => p.Add(c => c.Celdas, Matriz()));
 
         cut.Markup.Should().Contain("25778", "22140 + 2980 + 658");
     }
@@ -72,7 +72,7 @@ public class MonitorMatrizTests : TestContext
     [Fact]
     public void TextoBlanco_SoloEnElPasoMasOscuroDeLaEscala()
     {
-        var cut = RenderComponent<MonitorMatriz>(p => p.Add(c => c.Celdas,
+        var cut = Render<MonitorMatriz>(p => p.Add(c => c.Celdas,
         [
             new() { EstadoProceso = "OK", Calidad = "OK", Total = 999 },
             new() { EstadoProceso = "OK", Calidad = "REVISION", Total = 100 }
@@ -84,7 +84,7 @@ public class MonitorMatrizTests : TestContext
     }
 }
 
-public class MonitorHistogramaTests : TestContext
+public class MonitorHistogramaTests : BunitContext
 {
     private static List<HistogramaBinDto> Bins() =>
     [
@@ -98,7 +98,7 @@ public class MonitorHistogramaTests : TestContext
     public void Barra_AlPulsarlaEmiteElTramo()
     {
         (double Desde, double Hasta)? emitido = null;
-        var cut = RenderComponent<MonitorHistograma>(p => p
+        var cut = Render<MonitorHistograma>(p => p
             .Add(c => c.Bins, Bins())
             .Add(c => c.TramoSeleccionado, ((double, double) v) => emitido = v));
 
@@ -110,7 +110,7 @@ public class MonitorHistogramaTests : TestContext
     [Fact]
     public void TramoVacio_NoEsNavegable()
     {
-        var cut = RenderComponent<MonitorHistograma>(p => p.Add(c => c.Bins, Bins()));
+        var cut = Render<MonitorHistograma>(p => p.Add(c => c.Bins, Bins()));
 
         cut.FindAll("button").Last().HasAttribute("disabled").Should().BeTrue(
             "un tramo sin ejecuciones no lleva a ninguna parte");
@@ -119,18 +119,18 @@ public class MonitorHistogramaTests : TestContext
     [Fact]
     public void SinDatos_MuestraMensajeDePeriodoVacio()
     {
-        var cut = RenderComponent<MonitorHistograma>(p => p.Add(c => c.Bins, []));
+        var cut = Render<MonitorHistograma>(p => p.Add(c => c.Bins, []));
 
         cut.Markup.Should().Contain("Sin datos en el período");
     }
 }
 
-public class MonitorLecturasTests : TestContext
+public class MonitorLecturasTests : BunitContext
 {
     [Fact]
     public void Proceso_MuestraTodosLosEstadosIncluidosLosNoContempladosAntes()
     {
-        var cut = RenderComponent<MonitorLecturas>(p => p
+        var cut = Render<MonitorLecturas>(p => p
             .Add(c => c.Proceso,
             [
                 new AgregadoGrupoDto { Grupo = "OK", Total = 25778 },
@@ -147,7 +147,7 @@ public class MonitorLecturasTests : TestContext
     [Fact]
     public void Barras_ElAnchoUsaPuntoDecimalParaQueElNavegadorLoAcepte()
     {
-        var cut = RenderComponent<MonitorLecturas>(p => p
+        var cut = Render<MonitorLecturas>(p => p
             .Add(c => c.Proceso,
             [
                 new AgregadoGrupoDto { Grupo = "OK", Total = 1722 },
@@ -165,7 +165,7 @@ public class MonitorLecturasTests : TestContext
     [Fact]
     public void Barras_ElAnchoNoArrastraDecimalesInterminables()
     {
-        var cut = RenderComponent<MonitorLecturas>(p => p
+        var cut = Render<MonitorLecturas>(p => p
             .Add(c => c.CalidadOk, 1672)
             .Add(c => c.CalidadRevision, 4)
             .Add(c => c.CalidadError, 51));
@@ -181,7 +181,7 @@ public class MonitorLecturasTests : TestContext
     public void Calidad_AlPulsarUnTramoEmiteSuClave()
     {
         string? emitido = null;
-        var cut = RenderComponent<MonitorLecturas>(p => p
+        var cut = Render<MonitorLecturas>(p => p
             .Add(c => c.CalidadOk, 100)
             .Add(c => c.CalidadRevision, 30)
             .Add(c => c.CalidadError, 5)
@@ -198,7 +198,7 @@ public class MonitorLecturasTests : TestContext
     [Fact]
     public void Tramos_LlevanSuRecuentoComoTexto()
     {
-        var cut = RenderComponent<MonitorLecturas>(p => p
+        var cut = Render<MonitorLecturas>(p => p
             .Add(c => c.CalidadOk, 100)
             .Add(c => c.CalidadRevision, 30)
             .Add(c => c.CalidadError, 5));
@@ -209,7 +209,7 @@ public class MonitorLecturasTests : TestContext
 
 // La pagina completa: mismo blindaje que la original, porque comparte el mismo
 // riesgo de tumbar el circuito si un fallo del backend escapa del componente.
-public class MonitorV2PaginaTests : TestContext
+public class MonitorV2PaginaTests : BunitContext
 {
     public MonitorV2PaginaTests() => JSInterop.Mode = JSRuntimeMode.Loose;
 
@@ -226,7 +226,7 @@ public class MonitorV2PaginaTests : TestContext
         RegistrarBackend(_ => throw new TaskCanceledException(
             "The request was canceled due to the configured HttpClient.Timeout", new TimeoutException()));
 
-        var cut = RenderComponent<DocumentIA.Admin.Components.Pages.MonitorV2>();
+        var cut = Render<DocumentIA.Admin.Components.Pages.MonitorV2>();
 
         cut.Find(".alert-danger").TextContent.Should().NotBeEmpty();
     }
@@ -236,7 +236,7 @@ public class MonitorV2PaginaTests : TestContext
     {
         RegistrarBackend(_ => DocumentIA.Tests.Admin.Helpers.StubHttpMessageHandler.Json("[]"));
 
-        var render = () => RenderComponent<DocumentIA.Admin.Components.Pages.MonitorV2>();
+        var render = () => Render<DocumentIA.Admin.Components.Pages.MonitorV2>();
 
         render.Should().NotThrow();
     }
@@ -246,7 +246,7 @@ public class MonitorV2PaginaTests : TestContext
     public async Task ConRangoFijo_AvisaDeQueElAutoRefrescoEstaPausado()
     {
         RegistrarBackend(_ => DocumentIA.Tests.Admin.Helpers.StubHttpMessageHandler.Json("[]"));
-        var cut = RenderComponent<DocumentIA.Admin.Components.Pages.MonitorV2>();
+        var cut = Render<DocumentIA.Admin.Components.Pages.MonitorV2>();
         var filtros = cut.FindComponent<DocumentIA.Admin.Components.Monitor.MonitorFiltros>();
 
         await cut.InvokeAsync(() => filtros.Instance.FiltroCambiado.InvokeAsync(
@@ -259,7 +259,7 @@ public class MonitorV2PaginaTests : TestContext
     public async Task AlVolverAUnRangoRelativo_RetiraElAvisoDePausa()
     {
         RegistrarBackend(_ => DocumentIA.Tests.Admin.Helpers.StubHttpMessageHandler.Json("[]"));
-        var cut = RenderComponent<DocumentIA.Admin.Components.Pages.MonitorV2>();
+        var cut = Render<DocumentIA.Admin.Components.Pages.MonitorV2>();
         var filtros = cut.FindComponent<DocumentIA.Admin.Components.Monitor.MonitorFiltros>();
         await cut.InvokeAsync(() => filtros.Instance.FiltroCambiado.InvokeAsync(
             new MonitorFiltroDto { Desde = new DateOnly(2026, 8, 1), Hasta = new DateOnly(2026, 8, 31) }));
@@ -275,7 +275,7 @@ public class MonitorV2PaginaTests : TestContext
     {
         RegistrarBackend(_ => DocumentIA.Tests.Admin.Helpers.StubHttpMessageHandler.Json("[]"));
 
-        var cut = RenderComponent<DocumentIA.Admin.Components.Pages.MonitorV2>();
+        var cut = Render<DocumentIA.Admin.Components.Pages.MonitorV2>();
 
         var filtro = cut.FindComponent<DocumentIA.Admin.Components.Monitor.MonitorFiltros>().Instance.Filtro;
         filtro.RangoDias.Should().Be(1);
@@ -286,7 +286,7 @@ public class MonitorV2PaginaTests : TestContext
     public async Task ConMesEnCurso_NoPausaElAutoRefresco()
     {
         RegistrarBackend(_ => DocumentIA.Tests.Admin.Helpers.StubHttpMessageHandler.Json("[]"));
-        var cut = RenderComponent<DocumentIA.Admin.Components.Pages.MonitorV2>();
+        var cut = Render<DocumentIA.Admin.Components.Pages.MonitorV2>();
         var filtros = cut.FindComponent<DocumentIA.Admin.Components.Monitor.MonitorFiltros>();
 
         await cut.InvokeAsync(() => filtros.Instance.FiltroCambiado.InvokeAsync(new MonitorFiltroDto { MesEnCurso = true }));

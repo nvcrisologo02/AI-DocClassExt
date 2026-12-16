@@ -9,7 +9,7 @@ namespace DocumentIA.Tests.Admin.Components;
 /// AB#100950: un fallo al obtener el texto tiene que leerse en el Monitor como lo que es: el motivo
 /// como etiqueta y el mensaje completo, sin truncar, en un desplegable.
 /// </summary>
-public class EjecucionDetalleErrorTests : TestContext
+public class EjecucionDetalleErrorTests : BunitContext
 {
     private const string Mensaje =
         "No se pudo obtener el texto del documento: LayoutError (InternalServerError): LayoutAnalisisFallidoException: DI layout terminó en estado 'failed'. Reintentar más tarde.";
@@ -29,7 +29,7 @@ public class EjecucionDetalleErrorTests : TestContext
             }
         };
 
-        var cut = RenderComponent<EjecucionDetalle>(p => p.Add(c => c.Detalle, detalle));
+        var cut = Render<EjecucionDetalle>(p => p.Add(c => c.Detalle, detalle));
 
         cut.FindAll("span.badge").Select(b => b.TextContent.Trim())
             .Should().Contain("LayoutError (InternalServerError)");
@@ -48,7 +48,7 @@ public class EjecucionDetalleErrorTests : TestContext
             Resultado = new ResultadoDetalleDto { Estado = "ERROR", MensajeError = "Error antiguo" }
         };
 
-        var cut = RenderComponent<EjecucionDetalle>(p => p.Add(c => c.Detalle, detalle));
+        var cut = Render<EjecucionDetalle>(p => p.Add(c => c.Detalle, detalle));
 
         cut.FindAll("details").Should().BeEmpty();
         cut.FindAll("div.text-danger").Select(d => d.TextContent.Trim()).Should().Contain("Error antiguo");

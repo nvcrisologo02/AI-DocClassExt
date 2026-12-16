@@ -12,7 +12,7 @@ namespace DocumentIA.Tests.Admin.Components;
 // fallo del backend en esas rutas debe escapar del componente: en Blazor Server una
 // excepcion no capturada termina el circuito y el usuario ve la pantalla en error
 // ("Server returned an error on close") en vez del mensaje de fallo de la pagina.
-public class MonitorPaginaTests : TestContext
+public class MonitorPaginaTests : BunitContext
 {
     public MonitorPaginaTests()
     {
@@ -33,7 +33,7 @@ public class MonitorPaginaTests : TestContext
         RegistrarBackend(_ => throw new TaskCanceledException(
             "The request was canceled due to the configured HttpClient.Timeout", new TimeoutException()));
 
-        var cut = RenderComponent<MonitorPagina>();
+        var cut = Render<MonitorPagina>();
 
         // Sin traducir el timeout, la excepcion escapa de la carga inicial y deja la
         // pagina muda: sin datos y sin explicacion de por que.
@@ -46,7 +46,7 @@ public class MonitorPaginaTests : TestContext
     {
         RegistrarBackend(_ => StubHttpMessageHandler.Json("", HttpStatusCode.InternalServerError));
 
-        var cut = RenderComponent<MonitorPagina>();
+        var cut = Render<MonitorPagina>();
 
         cut.Find(".alert-danger").TextContent.Should().NotBeEmpty(
             "el fallo del backend debe explicarse en la propia pagina");
@@ -59,7 +59,7 @@ public class MonitorPaginaTests : TestContext
         // despliegue el contrato puede no coincidir.
         RegistrarBackend(_ => StubHttpMessageHandler.Json("[]"));
 
-        var render = () => RenderComponent<MonitorPagina>();
+        var render = () => Render<MonitorPagina>();
 
         render.Should().NotThrow();
     }
@@ -70,7 +70,7 @@ public class MonitorPaginaTests : TestContext
     public async Task ConRangoFijo_AvisaDeQueElAutoRefrescoEstaPausado()
     {
         RegistrarBackend(_ => StubHttpMessageHandler.Json("[]"));
-        var cut = RenderComponent<MonitorPagina>();
+        var cut = Render<MonitorPagina>();
         var filtros = cut.FindComponent<DocumentIA.Admin.Components.Monitor.MonitorFiltros>();
 
         await cut.InvokeAsync(() => filtros.Instance.FiltroCambiado.InvokeAsync(
@@ -83,7 +83,7 @@ public class MonitorPaginaTests : TestContext
     public async Task AlVolverAUnRangoRelativo_RetiraElAvisoDePausa()
     {
         RegistrarBackend(_ => StubHttpMessageHandler.Json("[]"));
-        var cut = RenderComponent<MonitorPagina>();
+        var cut = Render<MonitorPagina>();
         var filtros = cut.FindComponent<DocumentIA.Admin.Components.Monitor.MonitorFiltros>();
         await cut.InvokeAsync(() => filtros.Instance.FiltroCambiado.InvokeAsync(
             new MonitorFiltroDto { Desde = new DateOnly(2026, 8, 1), Hasta = new DateOnly(2026, 8, 31) }));

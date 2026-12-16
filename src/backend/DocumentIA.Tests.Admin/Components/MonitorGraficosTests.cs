@@ -12,7 +12,7 @@ namespace DocumentIA.Tests.Admin.Components;
 // el usuario ve la pagina en error en vez de un grafico ausente. Es un fallo
 // esperable, no excepcional: el circuito puede cerrarse entre el render y la
 // llamada (corte de WebSocket), y ApexCharts puede fallar con datos inesperados.
-public class MonitorGraficosTests : TestContext
+public class MonitorGraficosTests : BunitContext
 {
     private static List<SeriePuntoDto> SerieDeUnDia() =>
     [
@@ -25,7 +25,7 @@ public class MonitorGraficosTests : TestContext
         JSInterop.Setup<bool>("documentIaCharts.crear", _ => true)
             .SetException(new JSDisconnectedException("El circuito ya no esta disponible"));
 
-        var render = () => RenderComponent<MonitorGraficos>(p => p.Add(c => c.Serie, SerieDeUnDia()));
+        var render = () => Render<MonitorGraficos>(p => p.Add(c => c.Serie, SerieDeUnDia()));
 
         render.Should().NotThrow(
             "un circuito ya cerrado no debe convertirse en una pagina en error");
@@ -37,7 +37,7 @@ public class MonitorGraficosTests : TestContext
         JSInterop.Setup<bool>("documentIaCharts.crear", _ => true)
             .SetException(new JSException("ApexCharts no pudo dibujar la serie"));
 
-        var render = () => RenderComponent<MonitorGraficos>(p => p.Add(c => c.Serie, SerieDeUnDia()));
+        var render = () => Render<MonitorGraficos>(p => p.Add(c => c.Serie, SerieDeUnDia()));
 
         render.Should().NotThrow(
             "un fallo dibujando el grafico no debe impedir ver el resto del Monitor");
@@ -50,9 +50,9 @@ public class MonitorGraficosTests : TestContext
         JSInterop.SetupVoid("documentIaCharts.actualizar", _ => true)
             .SetException(new JSDisconnectedException("El circuito ya no esta disponible"));
 
-        var cut = RenderComponent<MonitorGraficos>(p => p.Add(c => c.Serie, SerieDeUnDia()));
+        var cut = Render<MonitorGraficos>(p => p.Add(c => c.Serie, SerieDeUnDia()));
 
-        var actualizar = () => cut.SetParametersAndRender(p => p.Add(c => c.Serie,
+        var actualizar = () => cut.Render(p => p.Add(c => c.Serie,
         [
             new SeriePuntoDto { Fecha = new DateTime(2026, 8, 11, 0, 0, 0, DateTimeKind.Utc), Total = 9, Error = 2 }
         ]));
@@ -67,7 +67,7 @@ public class MonitorGraficosTests : TestContext
     {
         JSInterop.Setup<bool>("documentIaCharts.crear", _ => true).SetResult(true);
 
-        RenderComponent<MonitorGraficos>(p => p.Add(c => c.Serie, SerieDeUnDia()));
+        Render<MonitorGraficos>(p => p.Add(c => c.Serie, SerieDeUnDia()));
 
         var opciones = JsonSerializer.SerializeToElement(JSInterop.Invocations["documentIaCharts.crear"].Single().Arguments[1]);
         opciones.GetProperty("colors").EnumerateArray().Select(c => c.GetString())
@@ -81,7 +81,7 @@ public class MonitorGraficosTests : TestContext
     {
         JSInterop.Setup<bool>("documentIaCharts.crear", _ => true).SetResult(true);
 
-        RenderComponent<MonitorGraficos>(p => p.Add(c => c.Serie, SerieDeUnDia()));
+        Render<MonitorGraficos>(p => p.Add(c => c.Serie, SerieDeUnDia()));
 
         var opciones = JsonSerializer.SerializeToElement(JSInterop.Invocations["documentIaCharts.crear"].Single().Arguments[1]);
         opciones.TryGetProperty("grid", out var rejilla).Should().BeTrue();
@@ -93,7 +93,7 @@ public class MonitorGraficosTests : TestContext
     {
         JSInterop.Setup<bool>("documentIaCharts.crear", _ => true).SetResult(true);
 
-        var cut = RenderComponent<MonitorGraficos>(p => p
+        var cut = Render<MonitorGraficos>(p => p
             .Add(c => c.Serie, SerieDeUnDia())
             .Add(c => c.Periodo, "últimas 24 horas"));
 

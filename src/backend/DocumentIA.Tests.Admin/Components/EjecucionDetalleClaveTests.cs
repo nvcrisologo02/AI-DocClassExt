@@ -9,7 +9,7 @@ namespace DocumentIA.Tests.Admin.Components;
 /// La regla de reutilizacion tiene que poder auditarse desde el Monitor (AB#100930): el detalle
 /// ensena los componentes de la clave y el motivo.
 /// </summary>
-public class EjecucionDetalleClaveTests : TestContext
+public class EjecucionDetalleClaveTests : BunitContext
 {
     [Fact]
     public void Detalle_Should_MostrarComponentesDeLaClaveYMotivo()
@@ -31,7 +31,7 @@ public class EjecucionDetalleClaveTests : TestContext
             MotivoReutilizacion = "clave-distinta"
         };
 
-        var cut = RenderComponent<EjecucionDetalle>(p => p.Add(c => c.Detalle, detalle));
+        var cut = Render<EjecucionDetalle>(p => p.Add(c => c.Detalle, detalle));
 
         cut.Markup.Should().Contain("0123456789abcdef0123456789abcdef");
         cut.Markup.Should().Contain("solo-clasificacion");
@@ -45,7 +45,7 @@ public class EjecucionDetalleClaveTests : TestContext
     {
         var detalle = new EjecucionDetalleDto { Id = 1, EjecucionGuid = "g", Resultado = new ResultadoDetalleDto { Estado = "OK" } };
 
-        var cut = RenderComponent<EjecucionDetalle>(p => p.Add(c => c.Detalle, detalle));
+        var cut = Render<EjecucionDetalle>(p => p.Add(c => c.Detalle, detalle));
 
         cut.Markup.Should().NotContain("Clave de intención");
     }

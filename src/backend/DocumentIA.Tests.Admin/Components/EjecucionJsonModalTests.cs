@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace DocumentIA.Tests.Admin.Components;
 
-public class EjecucionJsonModalTests : TestContext
+public class EjecucionJsonModalTests : BunitContext
 {
     public EjecucionJsonModalTests()
     {
@@ -16,7 +16,7 @@ public class EjecucionJsonModalTests : TestContext
     [Fact]
     public void NoEncontrado_MuestraAviso()
     {
-        var cut = RenderComponent<EjecucionJsonModal>(p => p
+        var cut = Render<EjecucionJsonModal>(p => p
             .Add(c => c.Guid, "guid-inexistente")
             .Add(c => c.NoEncontrado, true));
 
@@ -26,7 +26,7 @@ public class EjecucionJsonModalTests : TestContext
     [Fact]
     public void ErrorMensaje_MuestraAlertaDeError()
     {
-        var cut = RenderComponent<EjecucionJsonModal>(p => p
+        var cut = Render<EjecucionJsonModal>(p => p
             .Add(c => c.Guid, "guid-1")
             .Add(c => c.ErrorMensaje, "Fallo de comunicacion"));
 
@@ -38,7 +38,7 @@ public class EjecucionJsonModalTests : TestContext
     {
         var detalle = new EjecucionDetalleDto { EjecucionGuid = "guid-2", ContratoSalidaCompletoJson = null };
 
-        var cut = RenderComponent<EjecucionJsonModal>(p => p
+        var cut = Render<EjecucionJsonModal>(p => p
             .Add(c => c.Guid, "guid-2")
             .Add(c => c.Detalle, detalle));
 
@@ -52,7 +52,7 @@ public class EjecucionJsonModalTests : TestContext
     public async Task Cerrar_InvocaOnCerrar()
     {
         var cerrado = false;
-        var cut = RenderComponent<EjecucionJsonModal>(p => p
+        var cut = Render<EjecucionJsonModal>(p => p
             .Add(c => c.Guid, "guid-3")
             .Add(c => c.NoEncontrado, true)
             .Add(c => c.OnCerrar, EventCallback.Factory.Create(this, () => cerrado = true)));
@@ -66,7 +66,7 @@ public class EjecucionJsonModalTests : TestContext
     public async Task Escape_InvocaOnCerrar()
     {
         var cerrado = false;
-        var cut = RenderComponent<EjecucionJsonModal>(p => p
+        var cut = Render<EjecucionJsonModal>(p => p
             .Add(c => c.Guid, "guid-4")
             .Add(c => c.NoEncontrado, true)
             .Add(c => c.OnCerrar, EventCallback.Factory.Create(this, () => cerrado = true)));

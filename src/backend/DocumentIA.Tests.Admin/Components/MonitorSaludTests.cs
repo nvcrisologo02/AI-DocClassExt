@@ -5,7 +5,7 @@ using FluentAssertions;
 
 namespace DocumentIA.Tests.Admin.Components;
 
-public class MonitorSaludTests : TestContext
+public class MonitorSaludTests : BunitContext
 {
     private static SystemHealthDto Salud(string gdc = "healthy", string global = "healthy") => new()
     {
@@ -30,7 +30,7 @@ public class MonitorSaludTests : TestContext
     [Fact]
     public void MuestraLosSeisComponentesDelBackend()
     {
-        var cut = RenderComponent<MonitorSalud>(p => p.Add(c => c.Salud, Salud()));
+        var cut = Render<MonitorSalud>(p => p.Add(c => c.Salud, Salud()));
 
         foreach (var nombre in new[] { "functions", "assetResolver", "gdc", "clasificación", "extracción", "prompt" })
         {
@@ -42,7 +42,7 @@ public class MonitorSaludTests : TestContext
     [Fact]
     public void ComponenteCaido_MuestraSuMensajeDeError()
     {
-        var cut = RenderComponent<MonitorSalud>(p => p.Add(c => c.Salud, Salud(gdc: "unhealthy")));
+        var cut = Render<MonitorSalud>(p => p.Add(c => c.Salud, Salud(gdc: "unhealthy")));
 
         cut.Markup.Should().Contain("Failed to generate CWS Credential");
     }
@@ -50,7 +50,7 @@ public class MonitorSaludTests : TestContext
     [Fact]
     public void ComponenteSano_NoGastaEspacioEnRepetirQueEstaBien()
     {
-        var cut = RenderComponent<MonitorSalud>(p => p.Add(c => c.Salud, Salud()));
+        var cut = Render<MonitorSalud>(p => p.Add(c => c.Salud, Salud()));
 
         cut.Markup.Should().NotContain(">ok<",
             "el mensaje de un componente sano no aporta nada; basta el indicador");
@@ -60,7 +60,7 @@ public class MonitorSaludTests : TestContext
     [Fact]
     public void MarcaDeTiempo_SeMuestraEnHoraPeninsular()
     {
-        var cut = RenderComponent<MonitorSalud>(p => p.Add(c => c.Salud, Salud()));
+        var cut = Render<MonitorSalud>(p => p.Add(c => c.Salud, Salud()));
 
         cut.Markup.Should().Contain("11:24:07", "09:24:07 UTC de un 10 de agosto son las 11:24:07 peninsulares");
     }
@@ -71,7 +71,7 @@ public class MonitorSaludTests : TestContext
     [Fact]
     public void Badges_NoDependenDeClasesQueBootstrap51NoTiene()
     {
-        var cut = RenderComponent<MonitorSalud>(p => p.Add(c => c.Salud, Salud(gdc: "unhealthy")));
+        var cut = Render<MonitorSalud>(p => p.Add(c => c.Salud, Salud(gdc: "unhealthy")));
 
         cut.Markup.Should().NotContain("-subtle").And.NotContain("-emphasis");
     }
@@ -79,7 +79,7 @@ public class MonitorSaludTests : TestContext
     [Fact]
     public void Badges_LlevanColorDeFondoExplicito()
     {
-        var cut = RenderComponent<MonitorSalud>(p => p.Add(c => c.Salud, Salud(gdc: "unhealthy")));
+        var cut = Render<MonitorSalud>(p => p.Add(c => c.Salud, Salud(gdc: "unhealthy")));
 
         cut.Markup.Should().Contain("background:#",
             "sin fondo propio la pastilla no se distingue del papel");
@@ -88,7 +88,7 @@ public class MonitorSaludTests : TestContext
     [Fact]
     public void SinDatos_LoIndicaEnVezDeFingirQueTodoVaBien()
     {
-        var cut = RenderComponent<MonitorSalud>(p => p.Add(c => c.Salud, (SystemHealthDto?)null));
+        var cut = Render<MonitorSalud>(p => p.Add(c => c.Salud, (SystemHealthDto?)null));
 
         cut.Markup.Should().Contain("sin datos");
     }

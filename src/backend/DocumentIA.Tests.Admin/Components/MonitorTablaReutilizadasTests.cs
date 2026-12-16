@@ -10,12 +10,12 @@ namespace DocumentIA.Tests.Admin.Components;
 /// confianzas y su tipologia son las del original y sin la marca se leerian como si
 /// el documento se hubiera procesado otra vez (AB#100258).
 /// </summary>
-public class MonitorTablaReutilizadasTests : TestContext
+public class MonitorTablaReutilizadasTests : BunitContext
 {
     [Fact]
     public void Tabla_Should_MarcarLaFilaReutilizada()
     {
-        var cut = RenderComponent<MonitorTabla>(p => p.Add(c => c.Pagina, UnaPagina(reutilizada: true)));
+        var cut = Render<MonitorTabla>(p => p.Add(c => c.Pagina, UnaPagina(reutilizada: true)));
 
         cut.Markup.Should().Contain("Reutilizada");
     }
@@ -23,7 +23,7 @@ public class MonitorTablaReutilizadasTests : TestContext
     [Fact]
     public void Tabla_Should_NoMarcarUnaEjecucionNormal()
     {
-        var cut = RenderComponent<MonitorTabla>(p => p.Add(c => c.Pagina, UnaPagina(reutilizada: false)));
+        var cut = Render<MonitorTabla>(p => p.Add(c => c.Pagina, UnaPagina(reutilizada: false)));
 
         cut.Markup.Should().NotContain("Reutilizada");
     }

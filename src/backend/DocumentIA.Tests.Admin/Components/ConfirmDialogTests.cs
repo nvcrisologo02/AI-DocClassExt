@@ -4,12 +4,12 @@ using FluentAssertions;
 
 namespace DocumentIA.Tests.Admin.Components;
 
-public class ConfirmDialogTests : TestContext
+public class ConfirmDialogTests : BunitContext
 {
     [Fact]
     public async Task Confirmar_DevuelveTrue()
     {
-        var cut = RenderComponent<ConfirmDialog>();
+        var cut = Render<ConfirmDialog>();
 
         Task<bool>? confirmTask = null;
         await cut.InvokeAsync(() => { confirmTask = cut.Instance.ShowAsync("¿Seguro?"); });
@@ -23,7 +23,7 @@ public class ConfirmDialogTests : TestContext
     [Fact]
     public async Task Cancelar_DevuelveFalse()
     {
-        var cut = RenderComponent<ConfirmDialog>();
+        var cut = Render<ConfirmDialog>();
 
         Task<bool>? confirmTask = null;
         await cut.InvokeAsync(() => { confirmTask = cut.Instance.ShowAsync("¿Seguro?"); });
@@ -38,12 +38,12 @@ public class ConfirmDialogTests : TestContext
     [Fact]
     public async Task Dispose_ConDialogoAbierto_ResuelveFalse()
     {
-        var cut = RenderComponent<ConfirmDialog>();
+        var cut = Render<ConfirmDialog>();
 
         Task<bool>? confirmTask = null;
         await cut.InvokeAsync(() => { confirmTask = cut.Instance.ShowAsync("¿Seguro?"); });
 
-        DisposeComponents();
+        await DisposeComponentsAsync();
 
         (await confirmTask!).Should().BeFalse();
     }

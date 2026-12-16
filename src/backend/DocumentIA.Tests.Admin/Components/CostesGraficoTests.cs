@@ -7,7 +7,7 @@ using FluentAssertions;
 namespace DocumentIA.Tests.Admin.Components;
 
 // Grafico de coste diario segun la guia de estilo 6.6 (AB#101126).
-public class CostesGraficoTests : TestContext
+public class CostesGraficoTests : BunitContext
 {
     private static List<CosteSeriePuntoDto> SerieDeUnDia() =>
     [
@@ -19,7 +19,7 @@ public class CostesGraficoTests : TestContext
     {
         JSInterop.Setup<bool>("documentIaCharts.crear", _ => true).SetResult(true);
 
-        RenderComponent<CostesGrafico>(p => p.Add(c => c.Serie, SerieDeUnDia()));
+        Render<CostesGrafico>(p => p.Add(c => c.Serie, SerieDeUnDia()));
 
         var opciones = JsonSerializer.SerializeToElement(JSInterop.Invocations["documentIaCharts.crear"].Single().Arguments[1]);
         opciones.GetProperty("colors").EnumerateArray().Select(c => c.GetString()).Should().Equal(SarebPaleta.Verde);
@@ -31,7 +31,7 @@ public class CostesGraficoTests : TestContext
     {
         JSInterop.Setup<bool>("documentIaCharts.crear", _ => true).SetResult(true);
 
-        RenderComponent<CostesGrafico>(p => p.Add(c => c.Serie, SerieDeUnDia()));
+        Render<CostesGrafico>(p => p.Add(c => c.Serie, SerieDeUnDia()));
 
         var opciones = JsonSerializer.SerializeToElement(JSInterop.Invocations["documentIaCharts.crear"].Single().Arguments[1]);
         opciones.TryGetProperty("grid", out var rejilla).Should().BeTrue();
@@ -43,7 +43,7 @@ public class CostesGraficoTests : TestContext
     {
         JSInterop.Setup<bool>("documentIaCharts.crear", _ => true).SetResult(true);
 
-        var cut = RenderComponent<CostesGrafico>(p => p
+        var cut = Render<CostesGrafico>(p => p
             .Add(c => c.Serie, SerieDeUnDia())
             .Add(c => c.Periodo, "mes en curso"));
 

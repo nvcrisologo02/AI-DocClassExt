@@ -5,12 +5,12 @@ using FluentAssertions;
 namespace DocumentIA.Tests.Admin.Components;
 
 // Barra lateral con la marca en negativo sobre verde corporativo (manual 1.4).
-public class NavMenuTests : TestContext
+public class NavMenuTests : BunitContext
 {
     [Fact]
     public void Cabecera_MuestraElLogoNegativoYLaDenominacion()
     {
-        var cut = RenderComponent<NavMenu>();
+        var cut = Render<NavMenu>();
 
         var logo = cut.Find("img.sareb-logo");
         logo.GetAttribute("src").Should().Be("img/sareb-logo-negativo.png");
@@ -21,7 +21,7 @@ public class NavMenuTests : TestContext
     [Fact]
     public void Cabecera_YaNoMuestraElNombreTecnicoDelProyecto()
     {
-        var cut = RenderComponent<NavMenu>();
+        var cut = Render<NavMenu>();
 
         cut.Markup.Should().NotContain("DocumentIA.Admin");
     }
@@ -34,7 +34,7 @@ public class NavMenuTests : TestContext
     [Fact]
     public void Menu_MonitorApuntaALaVersionDos()
     {
-        var cut = RenderComponent<NavMenu>();
+        var cut = Render<NavMenu>();
 
         Enlaces(cut).Should().ContainSingle(e => e.Texto == "Monitor").Which.Href.Should().Be("monitor-v2");
     }
@@ -42,7 +42,7 @@ public class NavMenuTests : TestContext
     [Fact]
     public void Menu_IncluyeCuadroDeCostes()
     {
-        var cut = RenderComponent<NavMenu>();
+        var cut = Render<NavMenu>();
 
         Enlaces(cut).Should().ContainSingle(e => e.Texto == "Cuadro de costes").Which.Href.Should().Be("costes");
     }
@@ -50,7 +50,7 @@ public class NavMenuTests : TestContext
     [Fact]
     public void Menu_NoEnlazaElMonitorOriginal()
     {
-        var cut = RenderComponent<NavMenu>();
+        var cut = Render<NavMenu>();
 
         Enlaces(cut).Select(e => e.Href).Should().NotContain("monitor");
     }
