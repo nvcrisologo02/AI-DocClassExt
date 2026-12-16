@@ -7,10 +7,10 @@ using FluentAssertions;
 namespace DocumentIA.Tests.Admin.Components;
 
 // Rango de fechas fijo en los filtros compartidos por Monitor y Costes (AB#100284).
-public class MonitorFiltrosTests : TestContext
+public class MonitorFiltrosTests : BunitContext
 {
     private IRenderedComponent<MonitorFiltros> Render(MonitorFiltroDto filtro, List<MonitorFiltroDto> emitidos) =>
-        RenderComponent<MonitorFiltros>(p => p
+        Render<MonitorFiltros>(p => p
             .Add(c => c.Filtro, filtro)
             .Add(c => c.FiltroCambiado, f => emitidos.Add(f)));
 
@@ -91,7 +91,7 @@ public class MonitorFiltrosTests : TestContext
         var cut = Render(new MonitorFiltroDto { MesEnCurso = true }, emitidos);
 
         SelectRango(cut).Change("custom");
-        cut.SetParametersAndRender(p => p.Add(c => c.Filtro, emitidos.Last()));
+        cut.Render(p => p.Add(c => c.Filtro, emitidos.Last()));
         cut.FindAll("input[type=date]")[1].Change("");
 
         emitidos.Last().DescripcionPeriodo().Should().Be("mes en curso");
@@ -212,7 +212,7 @@ public class MonitorFiltrosTests : TestContext
 
         cut.FindAll("input[type=date]")[1].Change("");
         // La pagina que aloja el componente le devuelve el filtro emitido como parametro.
-        cut.SetParametersAndRender(p => p.Add(c => c.Filtro, emitidos.Single()));
+        cut.Render(p => p.Add(c => c.Filtro, emitidos.Single()));
 
         cut.Markup.Should().Contain("Completa las dos fechas");
     }

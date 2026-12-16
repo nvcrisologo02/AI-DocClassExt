@@ -5,7 +5,7 @@ using FluentAssertions;
 
 namespace DocumentIA.Tests.Admin.Components;
 
-public class MonitorTablaTests : TestContext
+public class MonitorTablaTests : BunitContext
 {
     private static PagedResultDto<EjecucionResumenDto> UnaPagina(
         int total = 120, int pageSize = 25, DateTime? fecha = null) => new()
@@ -37,7 +37,7 @@ public class MonitorTablaTests : TestContext
     [Fact]
     public void FechaDeEjecucion_SeMuestraEnHoraPeninsular()
     {
-        var cut = RenderComponent<MonitorTabla>(p => p.Add(c => c.Pagina, UnaPagina()));
+        var cut = Render<MonitorTabla>(p => p.Add(c => c.Pagina, UnaPagina()));
 
         cut.Markup.Should().Contain("10/08/2026 11:11",
             "las 09:11 UTC de un 10 de agosto son las 11:11 en la peninsula");
@@ -46,7 +46,7 @@ public class MonitorTablaTests : TestContext
     [Fact]
     public void TamanoDePagina_OfreceLasTresOpciones()
     {
-        var cut = RenderComponent<MonitorTabla>(p => p
+        var cut = Render<MonitorTabla>(p => p
             .Add(c => c.Pagina, UnaPagina())
             .Add(c => c.TamanoPagina, 25));
 
@@ -59,7 +59,7 @@ public class MonitorTablaTests : TestContext
     public void TamanoDePagina_AlCambiarloEmiteElNuevoValor()
     {
         var emitido = 0;
-        var cut = RenderComponent<MonitorTabla>(p => p
+        var cut = Render<MonitorTabla>(p => p
             .Add(c => c.Pagina, UnaPagina())
             .Add(c => c.TamanoPagina, 25)
             .Add(c => c.TamanoPaginaCambiado, (int v) => emitido = v));
@@ -74,7 +74,7 @@ public class MonitorTablaTests : TestContext
     [Fact]
     public void TamanoDePagina_SeMuestraAunqueHayaUnaSolaPagina()
     {
-        var cut = RenderComponent<MonitorTabla>(p => p
+        var cut = Render<MonitorTabla>(p => p
             .Add(c => c.Pagina, UnaPagina(total: 3))
             .Add(c => c.TamanoPagina, 25));
 

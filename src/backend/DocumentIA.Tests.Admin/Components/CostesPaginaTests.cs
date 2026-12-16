@@ -14,7 +14,7 @@ namespace DocumentIA.Tests.Admin.Components;
 /// debe escapar del componente, y lo estimado debe presentarse siempre separado de
 /// lo medido.
 /// </summary>
-public class CostesPaginaTests : TestContext
+public class CostesPaginaTests : BunitContext
 {
     public CostesPaginaTests()
     {
@@ -66,7 +66,7 @@ public class CostesPaginaTests : TestContext
     {
         RegistrarBackend(Responder);
 
-        var cut = RenderComponent<CostesPagina>();
+        var cut = Render<CostesPagina>();
 
         cut.WaitForAssertion(() =>
         {
@@ -84,7 +84,7 @@ public class CostesPaginaTests : TestContext
     {
         RegistrarBackend(Responder);
 
-        var cut = RenderComponent<CostesPagina>();
+        var cut = Render<CostesPagina>();
 
         cut.WaitForAssertion(() =>
         {
@@ -102,7 +102,7 @@ public class CostesPaginaTests : TestContext
     {
         RegistrarBackend(Responder);
 
-        var cut = RenderComponent<CostesPagina>();
+        var cut = Render<CostesPagina>();
 
         cut.WaitForAssertion(() =>
         {
@@ -118,7 +118,7 @@ public class CostesPaginaTests : TestContext
     {
         RegistrarBackend(_ => StubHttpMessageHandler.Json("", HttpStatusCode.InternalServerError));
 
-        var cut = RenderComponent<CostesPagina>();
+        var cut = Render<CostesPagina>();
 
         cut.WaitForAssertion(() =>
             cut.Find(".alert-danger").TextContent.Should().NotBeEmpty());
@@ -130,7 +130,7 @@ public class CostesPaginaTests : TestContext
         RegistrarBackend(_ => throw new TaskCanceledException(
             "The request was canceled due to the configured HttpClient.Timeout", new TimeoutException()));
 
-        var cut = RenderComponent<CostesPagina>();
+        var cut = Render<CostesPagina>();
 
         cut.WaitForAssertion(() =>
             cut.Find(".alert-danger").TextContent.Should().NotBeEmpty());
@@ -147,7 +147,7 @@ public class CostesPaginaTests : TestContext
             return Responder(req);
         });
 
-        var cut = RenderComponent<CostesPagina>();
+        var cut = Render<CostesPagina>();
 
         cut.WaitForAssertion(() =>
         {
@@ -169,7 +169,7 @@ public class CostesPaginaTests : TestContext
             return Responder(req);
         });
 
-        var cut = RenderComponent<CostesPagina>();
+        var cut = Render<CostesPagina>();
 
         cut.WaitForAssertion(() =>
         {
@@ -195,7 +195,7 @@ public class CostesPaginaTests : TestContext
             return Responder(req);
         });
 
-        var cut = RenderComponent<CostesPagina>();
+        var cut = Render<CostesPagina>();
 
         var hoy = DateOnly.FromDateTime(HoraEspana.Desde(DateTime.UtcNow));
         cut.WaitForAssertion(() =>

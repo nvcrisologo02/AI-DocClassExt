@@ -9,7 +9,7 @@ namespace DocumentIA.Tests.Admin.Components;
 // Criterio 1 de AB#101124: los componentes de graficos y KPIs no pintan colores
 // fuera de la paleta corporativa. Todo color hexadecimal del marcado tiene que
 // ser uno de SarebPaleta.
-public class PaletaComponentesTests : TestContext
+public class PaletaComponentesTests : BunitContext
 {
     private static readonly HashSet<string> Paleta = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -46,7 +46,7 @@ public class PaletaComponentesTests : TestContext
             PromptEur = 1m
         };
 
-        var cut = RenderComponent<CostesDesglose>(p => p.Add(c => c.Costes, costes));
+        var cut = Render<CostesDesglose>(p => p.Add(c => c.Costes, costes));
 
         SoloColoresDeLaPaleta(cut.Markup);
     }
@@ -56,7 +56,7 @@ public class PaletaComponentesTests : TestContext
     {
         var costes = new CostesResumenDto { TotalEjecuciones = 4, ConCosteReal = 3, ConCosteEstimado = 1, CosteTotalEur = 1m };
 
-        var cut = RenderComponent<CostesKpis>(p => p.Add(c => c.Costes, costes));
+        var cut = Render<CostesKpis>(p => p.Add(c => c.Costes, costes));
 
         SoloColoresDeLaPaleta(cut.Markup);
     }
@@ -71,7 +71,7 @@ public class PaletaComponentesTests : TestContext
             new() { Desde = 0.9, Hasta = 1.0, Total = 3 }
         };
 
-        var cut = RenderComponent<MonitorHistograma>(p => p.Add(c => c.Bins, bins));
+        var cut = Render<MonitorHistograma>(p => p.Add(c => c.Bins, bins));
 
         SoloColoresDeLaPaleta(cut.Markup);
     }
@@ -86,7 +86,7 @@ public class PaletaComponentesTests : TestContext
             new() { EstadoProceso = "Error", Calidad = "ERROR", Total = 1 }
         };
 
-        var cut = RenderComponent<MonitorMatriz>(p => p.Add(c => c.Celdas, celdas));
+        var cut = Render<MonitorMatriz>(p => p.Add(c => c.Celdas, celdas));
 
         SoloColoresDeLaPaleta(cut.Markup);
     }
@@ -94,7 +94,7 @@ public class PaletaComponentesTests : TestContext
     [Fact]
     public void MonitorDesglose_SoloColoresDeLaPaleta()
     {
-        var cut = RenderComponent<MonitorDesglose>(p => p
+        var cut = Render<MonitorDesglose>(p => p
             .Add(c => c.Tipologias, Grupos())
             .Add(c => c.Modelos, Grupos()));
 
@@ -106,7 +106,7 @@ public class PaletaComponentesTests : TestContext
     {
         var agregados = new DashboardAgregadosDto { TotalEjecuciones = 10, Ok = 6, Revision = 3, Error = 1 };
 
-        var cut = RenderComponent<MonitorCalidadKpis>(p => p.Add(c => c.Agregados, agregados));
+        var cut = Render<MonitorCalidadKpis>(p => p.Add(c => c.Agregados, agregados));
 
         SoloColoresDeLaPaleta(cut.Markup);
     }
@@ -114,7 +114,7 @@ public class PaletaComponentesTests : TestContext
     [Fact]
     public void MonitorLecturas_SoloColoresDeLaPaleta()
     {
-        var cut = RenderComponent<MonitorLecturas>(p => p
+        var cut = Render<MonitorLecturas>(p => p
             .Add(c => c.Proceso, Grupos())
             .Add(c => c.CalidadOk, 6)
             .Add(c => c.CalidadRevision, 3)
