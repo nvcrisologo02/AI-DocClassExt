@@ -140,6 +140,47 @@ public class BlobCleanupTimerTriggerTests
         documento.RutaBlobStorage.Should().NotBeNullOrWhiteSpace();
     }
 
+    [Fact]
+    public async Task Run_ComprobacionDeExistenciaFalla_NoLimpiaRutaNiAuditaNoEncontradoYCuentaError()
+    {
+        var documento = new DocumentoEntity
+        {
+            Id = 4,
+            RutaBlobStorage = "documents/2026/05/file4.pdf",
+            TamanoBytes = 400
+        };
+
+        _documentoRepositoryMock
+            .Setup(r => r.GetDocumentosConBlobExpiradosAsync(It.IsAny<int>()))
+            .ReturnsAsync(new[] { documento });
+
+        _blobStorageServiceMock
+            .Setup(s => s.ExistsAsync(documento.RutaBlobStorage!))
+            .ThrowsAsync(new Azure.RequestFailedException(503, "ServerBusy"));
+
+        _auditoriaRepositoryMock
+            .Setup(r => r.AddAsync(It.IsAny<AuditoriaEntity>()))
+            .Returns(Task.CompletedTask);
+
+        var sut = CreateSut();
+
+        await sut.Run(null);
+
+        documento.RutaBlobStorage.Should().Be("documents/2026/05/file4.pdf");
+        _documentoRepositoryMock.Verify(r => r.UpdateAsync(It.IsAny<DocumentoEntity>()), Times.Never);
+        _blobStorageServiceMock.Verify(s => s.DeleteDocumentAsync(It.IsAny<string>()), Times.Never);
+        _auditoriaRepositoryMock.Verify(r => r.AddAsync(It.Is<AuditoriaEntity>(a => a.Accion == "BlobNoEncontrado")), Times.Never);
+        _auditoriaRepositoryMock.Verify(r => r.AddAsync(It.Is<AuditoriaEntity>(a => a.DocumentoId == 4 && a.Accion == "BlobEliminadoError" && a.Nivel == "Error")), Times.Once);
+        _loggerMock.Verify(
+            l => l.Log(
+                LogLevel.Information,
+                It.IsAny<EventId>(),
+                It.Is<It.IsAnyType>((estado, _) => estado.ToString()!.Contains("noEncontrados=0 errores=1")),
+                It.IsAny<Exception?>(),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Once);
+    }
+
     private BlobCleanupTimerTrigger CreateSut()
     {
         return new BlobCleanupTimerTrigger(
