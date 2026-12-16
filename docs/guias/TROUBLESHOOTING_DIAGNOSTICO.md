@@ -629,6 +629,18 @@ traces
 
 **Qué NO es:** que la suma de un entorno no cuadre con la factura de su grupo de recursos no es un defecto. Desde septiembre de 2026 cada entorno factura su propia cuenta de IA (`srbaisrv01<env>docai`, `srbaisrv02<env>docai`, `srbdi<env>docai`; PRO por alias desde el 2026-10-08), así que el aviso anterior sobre «la misma cuenta de IA de producción» queda superado; las diferencias con la factura suelen venir de consumo sin medir o de tarifas desactualizadas (la causa concreta se determina caso a caso contra la factura; no se ha hecho en la revisión). Ver [MANUAL_COSTES_IA.md](../manuales/MANUAL_COSTES_IA.md).
 
+### Caso: el AssetResolver falla en todas las llamadas o su health da `Timeout`
+
+**Síntoma:** el healthcheck de las Functions marca `assetResolver: Timeout`, o todas las llamadas al AssetResolver fallan y su log muestra un error de cadena de conexión del tipo `Keyword not supported: '...;trustservercertificate'`.
+
+**Qué comprobar,** por este orden (visto en PRE el 2026-12-10 al corregir AB#100906):
+
+1. **Contraseña con `;` en la cadena de conexión.** El Web App lee la cadena de `ConnectionStrings__AssetResolverDb`, que es una referencia a Key Vault al secreto `user-ods-dwh` (el pipeline `deploy-assetresolver.yml` la fija en cada despliegue; repuntarla a mano a otro secreto no dura). Si la contraseña contiene `;`, tiene que ir entre comillas simples dentro del secreto (`Password='abc;def'`). Sin comillas, el `;` corta el valor y el resto se interpreta como una clave más, de ahí el `Keyword not supported`.
+2. **Referencia a Key Vault sin refrescar.** Tras crear o cambiar el secreto, el Web App sigue con el valor anterior hasta que se refrescan sus referencias. Se fuerza con un `POST` de ARM sobre el Web App a `config/configreferences/appsettings/refresh` y se comprueba que la referencia queda en `status=Resolved` con un `GET` a `config/configreferences/appsettings`.
+3. **Arranque lento tras reiniciar.** Con `alwaysOn=false` el Web App tarda unos 6 minutos en atender después de un reinicio o de un cambio de app settings, y entretanto el health devuelve `Timeout`. Esperar ese tiempo antes de dar el cambio por fallido.
+
+**Verificación:** una llamada real a través de las Functions del entorno (el paso S3 del smoke post-despliegue llama a `GetAAIIInfo`). Desde un puesto local el Web App de PRE no responde (timeout), así que probarlo directamente desde fuera de la red no sirve como diagnóstico.
+
 ---
 
 ## 3. Debugging Profundo
