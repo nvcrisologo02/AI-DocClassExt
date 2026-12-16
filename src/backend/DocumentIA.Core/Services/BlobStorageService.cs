@@ -22,6 +22,15 @@ public class BlobStorageService : IBlobStorageService
         _logger = logger;
     }
 
+    /// <summary>
+    /// Para tests: permite sustituir el cliente de Storage.
+    /// </summary>
+    internal BlobStorageService(BlobServiceClient blobServiceClient, ILogger<BlobStorageService> logger)
+    {
+        _blobServiceClient = blobServiceClient;
+        _logger = logger;
+    }
+
     public async Task<string> UploadDocumentAsync(byte[] content, string fileName, string containerName = "documents")
     {
         try
@@ -132,11 +141,15 @@ public class BlobStorageService : IBlobStorageService
             var containerClient = _blobServiceClient.GetBlobContainerClient(containerName);
             var blobClient = containerClient.GetBlobClient(blobName);
 
+            // El SDK ya responde false cuando el blob o el contenedor no existen. Cualquier otra
+            // cosa es un fallo de la comprobación y no puede pasar por «no existe»: la limpieza
+            // anularía la ruta de un blob que sigue ahí (AB#101669).
             return await blobClient.ExistsAsync();
         }
-        catch
+        catch (Exception ex)
         {
-            return false;
+            _logger.LogError(ex, "Error comprobando la existencia del blob: {BlobPath}", blobPath);
+            throw;
         }
     }
 

@@ -678,8 +678,8 @@ Comportamiento de limpieza:
 
 - La function `BlobCleanupTimerTrigger` elimina en lotes los documentos con `RutaBlobStorage` informada y `FechaExpiracionBlob <= UTC now`.
 - En borrado correcto: auditoria `BlobEliminado`.
-- Si no existe el blob: auditoria `BlobNoEncontrado` y se limpia `RutaBlobStorage` en BBDD.
-- En error: auditoria `BlobEliminadoError` y el lote continua con el resto de documentos.
+- Si no existe el blob: auditoria `BlobNoEncontrado` y se limpia `RutaBlobStorage` en BBDD. Solo ocurre cuando Storage confirma que el blob o su contenedor no existen.
+- En error: auditoria `BlobEliminadoError` y el lote continua con el resto de documentos. Incluye el fallo al comprobar la existencia del blob (Storage no disponible, throttling, credencial o ruta mal formada): la ruta se conserva y el documento se reintenta en el ciclo siguiente.
 
 ### Migración de datos legacy en SQL Server
 
