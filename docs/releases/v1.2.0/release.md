@@ -1,6 +1,8 @@
 # Release v1.2.0
 
-Fecha: PRE 2026-12-02 (run 80366 de la 842, en verde); PRO pendiente · Tag: v1.2.0 (sin crear) · Commit: 98c93f05 · Tag anterior: v1.1.1 (ba0a5b3) · Entorno: PRE y PRO (espejo de DEV)
+Fecha: PRE 2026-12-02 (run 80366 de la 842, en verde); PRO 2026-12-16 (run 80562 de la 842, en verde) · Tag: v1.2.0 sobre eb9c6557 · Commit: PRE 98c93f05, PRO eb9c6557 · Tag anterior: v1.1.1 (ba0a5b3) · Entorno: PRE y PRO (espejo de DEV)
+
+Commit desplegado en PRO: `eb9c6557` (`eb9c65577f888c0d4a46f11854cd718326af8aec`), HEAD de `master` al lanzar el run 80562. Sobre el `98c93f05` de PRE añade, vía el merge `3e7afd80` (sincronización de `master` con `develop`), tres arreglos de la pipeline Release hechos en `master` durante la ventana de PRO, todos con AB#101573: `bcfc297c` (sin validación de analyzers en prod, tras el run 80395), `c183a3e3` (la etapa IA crea en PRO los deployments de modelo que falten, ADR-010, tras el run 80456) y `eb9c6557` (nombre de los backups de los SQL de luna con milisegundos, tras el run 80465). El tag va sobre el commit desplegado en PRO, que está en `master` y no en `develop`: los tres arreglos se llevan a `develop` en la Fase 5 (5.3 y 5.7).
 
 Commit desplegado en PRE: `98c93f05` (`98c93f05ec58571ee618e8f2b7436edc114a29ba`), HEAD de `release/v1.2.0` al lanzar el run 80366: el candidato `85626406` más los hitos 1 y 2 de la pipeline Release y la fase Ejecutar (AB#101581 a AB#101584). Candidatos previos: `bc41f289` y `85626406`. Guía del operador (camino manual de respaldo, no usado): [GUIA_OPERADOR_PRE.md](GUIA_OPERADOR_PRE.md).
 
@@ -9,7 +11,9 @@ Commit desplegado en PRE: `98c93f05` (`98c93f05ec58571ee618e8f2b7436edc114a29ba`
 - Build/tests sobre `85626406` (2026-11-26): `dotnet build src/backend/DocumentIA.sln` → 0 warnings / 0 errores · Tests unitarios `dotnet test src/backend/DocumentIA.Tests.Unit`: 1678/1678 · Formato `dotnet format --verify-no-changes`: limpio · Tests Python del diff (`python -m unittest scripts.database.tests.test_diff_config_exports`): 11/11 OK.
 - E2E DEV: smoke sobre DEV con el candidato previo `bc41f289`: run 1076980 del Test Plan 100069 (5 Passed, 3 N/A) y runner `20261126-100941/101546` (9/9). Sin cambios en `src/` entre `bc41f289` y `85626406` (`git diff --stat bc41f289..85626406 -- src/` vacío), por lo que el resultado vale para el candidato. Evidencia: `evidencias/testplan-100069-smoke-dev-2026-11-26.txt`.
 - Build y tests del commit que se despliega en PRE (`98c93f05`): stage Build del run 80366 (2026-12-01): build 0 warnings / 0 errores · Tests unitarios 1682/1682.
-- E2E PRE (puerta 1): stage Verificación del run 80366 (2026-12-02), smoke 6/6 PASS a la primera (informe `20261202-122251-pre-smoke`) más pasada de comprobación 3/3 PASS; Test Plan 100069 run 1077050 (5 Passed, 3 N/A). Evidencia: [`evidencias/run-80366-pre/`](evidencias/run-80366-pre/) · E2E PRO: smoke pendiente.
+- E2E PRE (puerta 1): stage Verificación del run 80366 (2026-12-02), smoke 6/6 PASS a la primera (informe `20261202-122251-pre-smoke`) más pasada de comprobación 3/3 PASS; Test Plan 100069 run 1077050 (5 Passed, 3 N/A). Evidencia: [`evidencias/run-80366-pre/`](evidencias/run-80366-pre/).
+- Build y tests del commit que se despliega en PRO (`eb9c6557`): stage Build del run 80562 (2026-12-16): 0 errores y 4 warnings `NU1903` (paquetes transitivos `System.Text.Json` y `Microsoft.Bcl.Cryptography` 10.0.2 con vulnerabilidad conocida; los corrige AB#101733, integrado en `develop` pero no en este commit) · Tests unitarios 1682/1682.
+- E2E PRO: stage Verificación del run 80562 (2026-12-16), smoke 6/6 PASS a la primera (informe `20261216-205945-pro-smoke`) más pasada de comprobación 3/3 PASS; Test Plan 100069 run 1077112 (5 Passed, 3 N/A). Evidencia: [`evidencias/run-80562-prod/`](evidencias/run-80562-prod/).
 - Ensayo en seco del pipeline 832 `pre` con `applyMissingConfig=true`: run 80266 (2026-11-26), 30 altas previstas. Evidencia: `evidencias/832-run-80266-dryrun-pre.txt`.
 - DEV en modo híbrido desde 2026-11-26 12:57:42Z (script 07, copia `ModeloConfigs__bak_20261126_125742`); el script 08 de luna se repitió en DEV el mismo día para las 4 tipologías de AB#101564. Evidencia: `evidencias/dev-hibrido-2026-11-26.txt`.
 
@@ -100,10 +104,12 @@ Go: 2026-12-03 · Ignacio Varas Crisologo. Las cuatro puertas en PASS (1, 2 y 4 
 | 842 Release | pre | 80366 (Release-20261201.2, `release/v1.2.0` 98c93f05, `simularFalloEn=ninguna`; lanzado 2026-12-01 08:07 UTC, Ejecutar concedido 2026-12-02 11:02 UTC, fin 12:51 UTC) | **Verde.** Todas las stages en verde; Foto fallida y Vuelta atrás omitidas. Detalle abajo. Artefacto [`release-pre-80366`](https://sareb.visualstudio.com/AI%20DocClassExt/_build/results?buildId=80366&view=artifacts&type=publishedArtifacts) con `resumen.md` (copia en [`evidencias/run-80366-pre/resumen.md`](evidencias/run-80366-pre/resumen.md)) |
 | 807 Migrations-BD | pre | | |
 | 799 completo | pre | | |
-| 807 Migrations-BD | prod | | |
-| 799 completo | prod | | |
+| 842 Release | prod | 80395 (Release-20261203.1, `master` 3e7afd80; lanzado 2026-12-03 10:07 UTC, fin 2026-12-10 19:47 UTC) | **Rojo, vuelta atrás completa.** Cae en la stage IA, en `validate-analyzer.ps1`: CERA16_v1 al 83,8% y CU_NS_1.4_3 al 84,3% frente al umbral del 85%, con el markdown idéntico en 30 de 30 documentos. Arreglo `bcfc297c`: en prod no se valida |
+| 842 Release | prod | 80456 (Release-20261210.1, `master` bcfc297c; 2026-12-10 19:57-20:48 UTC) | **Rojo, vuelta atrás completa.** Cae en la stage Verificación: Smoke: S-S3 con `HTTP 404 DeploymentNotFound` (no existía el deployment `gpt-5.6-luna` en PRO); S-S2 y S-S4 fallan también. Arreglo `c183a3e3` (ADR-010) |
+| 842 Release | prod | 80465 (Release-20261211.1, `master` c183a3e3; lanzado 2026-12-11 08:06 UTC, Ejecutar concedido 2026-12-16 19:02 UTC, fin 19:42 UTC) | **Rojo, vuelta atrás completa.** Cae en Configuración, paso 1 del manifiesto (`aplicar-luna.ps1`): el 03 creó `ModeloConfigs__bak_20261216_192836` y el 09 empezó en el mismo segundo e intentó crear la misma tabla («There is already an object named …»). Arreglo `eb9c6557`. Copia de las evidencias en [`evidencias/run-80465-prod/`](evidencias/run-80465-prod/) |
+| 842 Release | prod | 80562 (Release-20261216.1, `master` eb9c6557, `simularFalloEn=ninguna`; lanzado 2026-12-16 19:47 UTC, Ejecutar concedido 20:26 UTC, fin 21:04 UTC) | **Verde.** Todas las stages en verde; Foto fallida y Vuelta atrás omitidas. Detalle abajo. Artefacto [`release-prod-80562`](https://sareb.visualstudio.com/AI%20DocClassExt/_build/results?buildId=80562&view=artifacts&type=publishedArtifacts) con `resumen.md` (copia en [`evidencias/run-80562-prod/resumen.md`](evidencias/run-80562-prod/resumen.md)) |
 
-Los runs 807 y 799 de pre no se lanzan: desde el hito 3 los sustituyen las stages Migraciones y Código de la 842 (RELEASE_MANAGEMENT 2.0).
+Los runs 807 y 799 no se lanzan en pre ni en prod: desde el hito 3 los sustituyen las stages Migraciones y Código de la 842 (RELEASE_MANAGEMENT 2.0). Cada reintento en prod fue un run nuevo (RELEASE_MANAGEMENT 2.0.8).
 
 ### Run 80366 en PRE, por stage
 
@@ -128,3 +134,26 @@ Incidencias del run:
 - Fin tardó 23 minutos: el `Initialize job` del pool `docia-mdp-private` agotó los 1200 s descargando la tarea `AzureCLI 2.283.3`; al reintentar, todas las tareas se descargaron en segundos. Sin efecto en el resultado. Causa probable: corte puntual de red del pool (sin verificar). Se vigila en el run de PRO.
 
 Diferencias de configuración que quedan frente a DEV tras el run ([`diff-config-despues.txt`](evidencias/run-80366-pre/diff-config-despues.txt)): las mismas 11 filas de `ModeloConfigs` (`tarifas.ia`, 9 de `azure-content-understanding` y `extraction.gpt5-mini`) y 2 `PublishedAtUtc` de `PromptTemplates` de clasificación restringida, las mismas que había antes de la stage Altas, sin filas que falten en ninguno de los dos lados. No afectan a la puerta 4, que compara PRE consigo mismo. Son diferencias entre entornos por explicar fila a fila antes de la Fase 4 (sin verificar: los valores salen truncados en el diff).
+
+### Run 80562 en PRO, por stage
+
+Datos del timeline del run y de su artefacto `release-prod-80562`, leídos el 2026-12-16.
+
+| Stage | Hora UTC | Resultado y datos |
+|---|---|---|
+| Guard | 19:48 | Verde: Kudu de prod y registro de la release comprobados |
+| Build & Test | 19:49-19:54 | Verde: 0 errores, 4 warnings `NU1903` (ver Validación), tests unitarios 1682/1682 |
+| Aprobación | 19:48 → 20:26 | Tres aprobaciones concedidas: 1.ª 19:50, 2.ª 20:22, 3.ª 20:26 |
+| Ejecutar | 20:26 | Concedido por el ejecutor (Aprobadores Techedge) |
+| Foto | 20:29-20:36 | Ingesta pausada; copias `CatalogoTdn1__rel_80562` (60), `CatalogoTdn2__rel_80562` (1188), `Tipologias__rel_80562` (239), `ModeloConfigs__rel_80562` (29), `PromptTemplates__rel_80562` (8); foto de 7 app settings y del código de las tres apps |
+| Migraciones | 20:36-20:39 | «Migrations en el repo: 38. Ultima: 20261126190743_ReleaseAplicada» y «Migrations aplicadas en DocumentIA@srbsqlprodocai: 39. Pendientes: 0». La `ReleaseAplicada` entró en PRO con el primer run que pasó Migraciones (80395), porque la vuelta atrás no deshace migraciones EF (ADR-007); la diferencia 38/39 no se ha revisado |
+| IA | 20:39-20:41 | Export de config de PRE y promoción de artefactos de IA, en verde; sin validación de analyzers en prod (`bcfc297c`); deployments de `deployments.prod.json` aplicados (ADR-010) |
+| Código | 20:42-20:49 | Functions (código y settings), Admin y AssetResolver desplegados; contrato de configuración validado |
+| Configuración | 20:49-20:53 | Pasos del manifiesto aplicados: `aplicar-luna.ps1` (01, 02, 05, 03, 09 y 08, con backups `…__bak_20261216_205006243` a `…_205011914`), `copy-embeddings-artifacts.ps1` y `07-modeloconfig-embeddings-modo-version.sql`; reinicio con health en verde |
+| Altas de config | 20:54-20:58 | Sin altas: el diff frente a PRE da 0 filas solo en PRE; reinicio con health en verde |
+| Verificación | 20:58-21:02 | Export final y diff frente a PRE; smoke 6/6 y Test Plan 100069 run 1077112 (5 Passed, 3 N/A) |
+| Fin | 21:02-21:04 | Ingesta reactivada («Ingesta Activa en srbappprodocai») y cierre de la v1.2.0 registrado en `dbo.ReleaseAplicada` |
+
+Diferencias de configuración de PRO frente a PRE tras el run ([`diff-config-despues.txt`](evidencias/run-80562-prod/diff-config-despues.txt)): ninguna en `CatalogoTdn1`, `CatalogoTdn2`, `ModeloConfigs` (33 filas en los dos), `PluginTipologiaConfigs` y `PromptTemplates`; 2 tipologías distintas, `cncv.58` y `comu.46`. Comparado el JSON el 2026-12-16 con una lectura en las dos BD: la única diferencia es `promptConfig.modelKey`, que en PRE vale `default.gpt4o-mini` y en PRO no existe. Las dos se dieron de alta a mano en PRE el 2026-12-04 (AB#101605), después de que el script 08 de luna se aplicara en PRE (run 80366), y conservan el modelo fijado; en PRO el 08 se aplicó en este run y heredan `PromptDefaults:ModelKey` (luna) como el resto. La deriva está en PRE y se corrige allí, fuera de esta release.
+
+Incidencias del run: ninguna. El pool `docia-mdp-private` no repitió el timeout de `Initialize job` visto en el Fin del run 80366.

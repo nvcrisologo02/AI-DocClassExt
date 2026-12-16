@@ -1,0 +1,115 @@
+== Ensayo (-DryRun), codigo 0 ==
+Entorno: prod  Servidor: srbsqlprodocai.database.windows.net  Base de datos: DocumentIA  (DryRun)
+Comprobacion previa (solo lectura)...
+Comprobacion previa OK: filas requeridas, casing PascalCase de las filas origen, tipologia IBI_1.1 (JSON valido y Extraction.ModelKey), sin PromptConfig/promptConfig a la vez y fallbacks solo en el par gpt4o-mini o el par luna.
+Orden de aplicacion:
+  1. 01-dev-insert-gpt56-luna-rows.sql
+  2. 02-dev-tarifa-gpt56-luna.sql
+  3. 05-dev-tarifa-escritura-cache-gpt56-luna.sql
+  4. 03-dev-promptcache-on-gpt56-luna.sql
+  5. 09-cutover-gpt56-luna-por-codigo.sql
+  6. 08-dev-tipologias-heredan-modelo-prompt.sql
+DryRun: 0 escrituras.
+
+== Real, codigo 0 ==
+Entorno: prod  Servidor: srbsqlprodocai.database.windows.net  Base de datos: DocumentIA
+Comprobacion previa (solo lectura)...
+Comprobacion previa OK: filas requeridas, casing PascalCase de las filas origen, tipologia IBI_1.1 (JSON valido y Extraction.ModelKey), sin PromptConfig/promptConfig a la vez y fallbacks solo en el par gpt4o-mini o el par luna.
+Orden de aplicacion:
+  1. 01-dev-insert-gpt56-luna-rows.sql
+  2. 02-dev-tarifa-gpt56-luna.sql
+  3. 05-dev-tarifa-escritura-cache-gpt56-luna.sql
+  4. 03-dev-promptcache-on-gpt56-luna.sql
+  5. 09-cutover-gpt56-luna-por-codigo.sql
+  6. 08-dev-tipologias-heredan-modelo-prompt.sql
+
+=== 01-dev-insert-gpt56-luna-rows.sql ===
+Aplicando 1 lote(s) de 01-dev-insert-gpt56-luna-rows.sql contra srbsqlprodocai.database.windows.net/DocumentIA
+  [sql] Backup creado: dbo.ModeloConfigs__bak_20261216_205006243
+  [sql] Filas gpt56-luna insertadas: 2
+
+  Id | Tipo | Key | Activo | Provider | DeploymentName | ReasoningEffort | MaxTokens | IsDefault | UseAsFallback | JsonValido
+  1033 | 0 | classification.gpt56-luna | True | azure-openai | gpt-5.6-luna | none | 2000 | false | false | 1
+  1034 | 2 | prompt.gpt56-luna | True | azure-openai | gpt-5.6-luna | none | NULL | false | false | 1
+  (2 fila(s))
+Lotes aplicados: 1
+
+=== 02-dev-tarifa-gpt56-luna.sql ===
+Aplicando 1 lote(s) de 02-dev-tarifa-gpt56-luna.sql contra srbsqlprodocai.database.windows.net/DocumentIA
+  [sql] Backup creado: dbo.ModeloConfigs__bak_20261216_205007491
+  [sql] Linea anadida: gpt-5.6-luna
+
+  Modelo | VigenteDesde | EurEntradaPor1M | EurEntradaCachePor1M | EurSalidaPor1M
+  gpt-4.1-mini | 2026-04-01 | 0.300000 | 0.100000 | 1.400000
+  gpt-4o-mini | 2026-04-01 | 0.416000 | 0.104000 | 1.662000
+  gpt-5.6-luna | 2026-11-17 | 0.197500 | 0.019700 | 1.185000
+  gpt-5-mini | 2026-07-21 | 0.236100 | 0.023600 | 1.889100
+  (4 fila(s))
+Lotes aplicados: 1
+
+=== 05-dev-tarifa-escritura-cache-gpt56-luna.sql ===
+Aplicando 1 lote(s) de 05-dev-tarifa-escritura-cache-gpt56-luna.sql contra srbsqlprodocai.database.windows.net/DocumentIA
+  [sql] Backup creado: dbo.ModeloConfigs__bak_20261216_205008332
+  [sql] EurEscrituraCachePor1M actualizado en gpt-5.6-luna: 0.246900
+
+  Modelo | VigenteDesde | EurEntradaPor1M | EurEntradaCachePor1M | EurEscrituraCachePor1M | EurSalidaPor1M
+  gpt-5.6-luna | 2026-11-17 | 0.197500 | 0.019700 | 0.246900 | 1.185000
+  (1 fila(s))
+Lotes aplicados: 1
+
+=== 03-dev-promptcache-on-gpt56-luna.sql ===
+Aplicando 1 lote(s) de 03-dev-promptcache-on-gpt56-luna.sql contra srbsqlprodocai.database.windows.net/DocumentIA
+  [sql] Backup creado: dbo.ModeloConfigs__bak_20261216_205009138
+  [sql] promptCache encendido en classification.gpt56-luna.
+
+  Id | Tipo | Key | Activo | PromptCache | JsonValido
+  1033 | 0 | classification.gpt56-luna | True | {"enabled":true,"keyPrefix":"documentia-clasif","breakpoint":true,"ttl":"30m","mode":"explicit"} | 1
+  (1 fila(s))
+Lotes aplicados: 1
+
+=== 09-cutover-gpt56-luna-por-codigo.sql ===
+Aplicando 1 lote(s) de 09-cutover-gpt56-luna-por-codigo.sql contra srbsqlprodocai.database.windows.net/DocumentIA
+  [sql] Backups creados: dbo.ModeloConfigs__bak_20261216_205010141 y dbo.Tipologias__bak_20261216_205010141
+  [sql] Filas luna insertadas: 2
+  [sql] Indicadores UseAsFallback cambiados: 4
+  [sql] Tipologia IBI_1.1 actualizada: 1
+  [sql] Cutover a gpt-5.6-luna aplicado.
+
+  Tipo | FilasUseAsFallback
+  0 | 1
+  1 | 1
+  (2 fila(s))
+
+  Id | Tipo | Key | Activo | DeploymentName | ReasoningEffort | MaxTokens | UseAsFallback | ResourceAlias | JsonValido
+  1003 | 0 | classification.gpt4o-mini-fallback | True | gpt-4o-mini | NULL | 150 | false | openai_primary | 1
+  1033 | 0 | classification.gpt56-luna | True | gpt-5.6-luna | none | 2000 | true | openai_primary | 1
+  1004 | 1 | extraction.gpt4o-mini-fallback | True | gpt-4o-mini | NULL | 16000 | false | openai_primary | 1
+  1035 | 1 | extraction.gpt56-luna | True | gpt-5.6-luna | none | 16000 | true | openai_primary | 1
+  1036 | 1 | default.gpt56-luna_ex | True | gpt-5.6-luna | none | 16000 | false | openai_primary | 1
+  1034 | 2 | prompt.gpt56-luna | True | gpt-5.6-luna | none | NULL | false | openai_primary | 1
+  (6 fila(s))
+
+  Id | ExtractionModelKey
+  2001 | default.gpt56-luna_ex
+  (1 fila(s))
+Lotes aplicados: 1
+
+=== 08-dev-tipologias-heredan-modelo-prompt.sql ===
+Aplicando 1 lote(s) de 08-dev-tipologias-heredan-modelo-prompt.sql contra srbsqlprodocai.database.windows.net/DocumentIA
+  [sql] Antes: tipologias=239, JSON no valido=0, con default.gpt4o-mini (Pascal)=13, (camel)=188, con otra clave de prompt (no se tocan)=0
+  [sql] Backup creado: dbo.Tipologias__bak_20261216_205011914
+  [sql] Cambiadas: Pascal=13, camel=188, total=201
+  [sql] Las tipologias heredan ahora PromptDefaults:ModelKey.
+
+  Tipologias | AunFijanGpt4oMini | FijanOtraClave | HeredanDelDefecto | JsonNoValido
+  239 | 0 | 0 | 239 | 0
+  (1 fila(s))
+Lotes aplicados: 1
+
+=== Verificacion final ===
+UseAsFallback activos: Tipo 0 = 1, Tipo 1 = 1 (esperado 1 y 1)
+Tipologias con default.gpt4o-mini como clave de prompt: 0 (esperado 0)
+Filas con UseAsFallback: classification.gpt56-luna (Tipo 0), extraction.gpt56-luna (Tipo 1) (esperado classification.gpt56-luna y extraction.gpt56-luna)
+Verificacion final OK.
+
+

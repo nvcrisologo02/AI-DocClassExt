@@ -1,0 +1,14 @@
+{
+  "entorno": "pro",
+  "candidato": "eb9c65577f888c0d4a46f11854cd718326af8aec",
+  "version": "v1.2.0",
+  "intentosPrimeraPasada": 1,
+  "passPrimeraPasada": 6,
+  "passEsperados": 6,
+  "exitSegundaPasada": 0,
+  "publicado": true,
+  "informes": [
+    "20261216-205945-pro-smoke",
+    "20261216-210120-pro-smoke"
+  ]
+}
