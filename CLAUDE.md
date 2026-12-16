@@ -4,7 +4,7 @@ Instrucciones de proyecto para Claude Code. Migradas y adaptadas desde la config
 
 ## Línea de trabajo
 
-- Línea: `core`. DocumentIA tiene tres líneas en paralelo: `core` (este repo), `batch` (`DocumentIA.Batch`, clon `c:/temp/MVP/DocumentIA.Batch`) y `agente` (`DocumentIA.DocsAgent`, clon `c:/temp/MVP/DocumentIA.DocsAgent`). Regla de uso en `~/.claude/gobernanza/sesiones.md`.
+- Línea: `core`. DocumentIA tiene tres líneas en paralelo: `core` (este repo), `batch` (`DocumentIA.Batch`, clon `C:/Users/ubf0238/source/repos/DocumentIA/DocumentIA.Batch`) y `agente` (`DocumentIA.DocsAgent`, clon `C:/Users/ubf0238/source/repos/DocumentIA/DocumentIA.DocsAgent`). Regla de uso en `~/.claude/gobernanza/sesiones.md`.
 
 ## Entorno: Windows + Git Bash
 
@@ -13,8 +13,8 @@ Instrucciones de proyecto para Claude Code. Migradas y adaptadas desde la config
   - **NO** uses sintaxis PowerShell (`Get-ChildItem`, `$env:VAR`, `;` como separador de PowerShell). Eso rompe en Git Bash.
   - **NO** uses `%VAR%` ni `$env:VAR` para variables de entorno; usa `$VAR`.
 - **Rutas**:
-  - Prefiere las herramientas dedicadas (Read/Edit/Glob/Grep) con rutas absolutas Windows: `C:\temp\MVP\...` o `C:/temp/MVP/...`.
-  - En comandos de shell usa forward slashes: `c:/temp/MVP/...` o formato Git Bash `/c/temp/MVP/...`.
+  - Prefiere las herramientas dedicadas (Read/Edit/Glob/Grep) con rutas absolutas Windows: `C:\Users\ubf0238\source\repos\DocumentIA\...` o `C:/Users/ubf0238/source/repos/DocumentIA/...`.
+  - En comandos de shell usa forward slashes: `C:/Users/ubf0238/source/repos/DocumentIA/...` o formato Git Bash `/c/Users/ubf0238/source/repos/DocumentIA/...`.
   - **NUNCA** uses rutas Unix absolutas del sistema: `/home/`, `/usr/`, `/etc/`, `/var/`, `/opt/`.
   - Evita `cd` dentro de comandos compuestos; usa rutas absolutas (puede disparar prompts de permiso).
 - Para buscar texto/archivos usa las herramientas **Grep** y **Glob** de Claude (ripgrep), no `grep`/`find` por shell.

@@ -428,7 +428,7 @@ customEvents
 ### 4. Script PowerShell
 ```powershell
 # Exporta reportes con queries pre-construidas
-cd C:\temp\MVP\documento-ia-clasificacion-mvp
+cd C:\Users\ubf0238\source\repos\DocumentIA\documento-ia-clasificacion-mvp
 .\scripts\reports\export-cu-performance-insights.ps1 `
   -SubscriptionId "YOUR_SUBSCRIPTION_ID" `
   -ResourceGroup "SRBRGDOCSAIPROD" `

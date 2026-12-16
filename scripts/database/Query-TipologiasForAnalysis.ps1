@@ -38,7 +38,7 @@ if ($secretsContent -and $secretsContent.Values.'ConnectionStrings:DocumentIA') 
 }
 
 # Intento 2: Workspace local.settings.json
-$localSettingsPath = "c:\temp\MVP\documento-ia-clasificacion-mvp\src\backend\DocumentIA.Functions\local.settings.json"
+$localSettingsPath = "C:\Users\ubf0238\source\repos\DocumentIA\documento-ia-clasificacion-mvp\src\backend\DocumentIA.Functions\local.settings.json"
 if (!$connectionString -and (Test-Path $localSettingsPath)) {
     Write-Host "Buscando en: $localSettingsPath" -ForegroundColor Gray
     $localSettings = Get-JsonContent $localSettingsPath

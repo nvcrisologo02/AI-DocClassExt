@@ -26,7 +26,7 @@ Write-Host "🔌 Endpoint: $Endpoint" -ForegroundColor Green
 Write-Host ""
 
 # Crear directorio de artefactos si no existe
-$artifactDir = "C:\temp\MVP\documento-ia-clasificacion-mvp\tests\api-tests\artifacts"
+$artifactDir = "C:\Users\ubf0238\source\repos\DocumentIA\documento-ia-clasificacion-mvp\tests\api-tests\artifacts"
 if (-not (Test-Path $artifactDir)) {
     New-Item -ItemType Directory -Path $artifactDir -Force | Out-Null
 }

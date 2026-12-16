@@ -3,7 +3,7 @@ param(
     [string]$FunctionKey,
 
     [Parameter(Mandatory = $false)]
-    [string]$DocumentPath = 'C:\temp\MVP\documento-ia-clasificacion-mvp\docs\auxiliares\Ejemplos\2815510_NS_2815510.pdf'
+    [string]$DocumentPath = 'C:\Users\ubf0238\source\repos\DocumentIA\documento-ia-clasificacion-mvp\docs\auxiliares\Ejemplos\2815510_NS_2815510.pdf'
 )
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8

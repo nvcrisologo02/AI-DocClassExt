@@ -29,7 +29,7 @@
 
 - Separador de rutas: `\` en PowerShell. También se acepta `/` en argumentos de `dotnet`, `git` y URLs.
 - **NUNCA** usar rutas con `/home/`, `/usr/`, `/etc/`, `/var/`, `/opt/`.
-- Rutas absolutas de ejemplo: `C:\temp\MVP\...`, `$env:USERPROFILE\...`.
+- Rutas absolutas de ejemplo: `C:\Users\ubf0238\source\repos\DocumentIA\...`, `$env:USERPROFILE\...`.
 
 ## Variables de entorno en tareas VS Code
 

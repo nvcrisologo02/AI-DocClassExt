@@ -14,7 +14,7 @@ $ErrorActionPreference = "Stop"
 $InformationPreference = "Continue"
 
 # Rutas
-$ProjectRoot = "c:\temp\MVP\documento-ia-clasificacion-mvp"
+$ProjectRoot = "C:\Users\ubf0238\source\repos\DocumentIA\documento-ia-clasificacion-mvp"
 $TestDocPath = "$ProjectRoot\test-doc-sere.txt"
 $LogFile = "$ProjectRoot\e2e-test-$(Get-Date -Format 'yyyyMMdd-HHmmss').log"
 

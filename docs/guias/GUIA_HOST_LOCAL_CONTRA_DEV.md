@@ -26,7 +26,7 @@ de seguir buscando.
 ## 1. Copia de seguridad de la configuración
 
 ```bash
-cd c:/temp/MVP/documento-ia-clasificacion-mvp/src/backend/DocumentIA.Functions
+cd C:/Users/ubf0238/source/repos/DocumentIA/documento-ia-clasificacion-mvp/src/backend/DocumentIA.Functions
 cp local.settings.json local.settings.PRO.backup.json
 ```
 
@@ -109,7 +109,7 @@ Ajusta la versión de la extensión si has actualizado VS Code.
 ## 4. Arrancar el host
 
 ```bash
-cd c:/temp/MVP/documento-ia-clasificacion-mvp/src/backend/DocumentIA.Functions
+cd C:/Users/ubf0238/source/repos/DocumentIA/documento-ia-clasificacion-mvp/src/backend/DocumentIA.Functions
 func start --port 7071
 ```
 
@@ -191,7 +191,7 @@ todo lo que va tras `%%EOF` se ignora. Hay ejemplos en `docs/auxiliares/Ejemplos
 ## 8. Volver a dejarlo como estaba
 
 ```bash
-cd c:/temp/MVP/documento-ia-clasificacion-mvp/src/backend/DocumentIA.Functions
+cd C:/Users/ubf0238/source/repos/DocumentIA/documento-ia-clasificacion-mvp/src/backend/DocumentIA.Functions
 cp local.settings.PRO.backup.json local.settings.json
 ```
 
