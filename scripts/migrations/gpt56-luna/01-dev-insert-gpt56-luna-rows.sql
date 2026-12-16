@@ -49,7 +49,7 @@ IF @pendientes = 0
 ELSE
 BEGIN
     -- 2. Backup de la tabla destino
-    DECLARE @bak SYSNAME = CONCAT('ModeloConfigs__bak_', FORMAT(SYSUTCDATETIME(), 'yyyyMMdd_HHmmss'));
+    DECLARE @bak SYSNAME = CONCAT('ModeloConfigs__bak_', FORMAT(SYSUTCDATETIME(), 'yyyyMMdd_HHmmssfff'));
     DECLARE @sql NVARCHAR(MAX) = CONCAT('SELECT * INTO dbo.', QUOTENAME(@bak), ' FROM dbo.ModeloConfigs;');
     EXEC sp_executesql @sql;
     PRINT CONCAT('Backup creado: dbo.', @bak);
