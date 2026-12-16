@@ -420,6 +420,8 @@ Una reutilización normalmente no repite la IA de la original. Si `costes.reutil
 - `ValidarActivity` o `ResolverTipologiaActivity` no obtiene configuración de BD
 - Múltiples documentos fallan simultáneamente
 
+**No confundir con el conflicto por documento repetido (AB#101437):** el aviso `Conflicto al persistir el documento {Sha256} (intento N de 3); se relee y se repite` aparece cuando dos ejecuciones del mismo documento persisten a la vez. Es esperado y se resuelve solo con el reintento; como lleva excepción, se consulta en `exceptions` (`customDimensions.CategoryName == "DocumentIA.Functions.Activities.PersistirActivity"`). Solo es incidencia si la ejecución termina en ERROR con `The database operation was expected to affect 1 row(s), but actually affected 0 row(s)`, que indica tres intentos agotados.
+
 **Diagnóstico:**
 
 1. **Verificar connectivity básica:**

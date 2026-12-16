@@ -375,7 +375,7 @@ Resumen de comportamiento por activity:
 - `ObtenerActivoActivity`: resuelve activo vía AssetResolver según criterios configurados.
 - `IntegrarActivity`: aplica plugins por prioridad y consolida `DatosFinales`.
 - `SubirGDCActivity`: gestiona deduplicación previa (`searchEntities`) y subida (`create`) con timeout de 120s en orquestación.
-- `PersistirActivity`: persiste resultado integral y auditoría. Con `PersistirInput.Reutilizacion` informado toma la rama de reutilización: una única fila marcada y vinculada a la original, sin contrato ni coste (AB#100258); si la reutilización se completó con un prompt o resumen (`Reutilizacion.Completada`, AB#100930), la fila persiste además el contrato devuelto y el coste de ese paso.
+- `PersistirActivity`: persiste resultado integral y auditoría. Con `PersistirInput.Reutilizacion` informado toma la rama de reutilización: una única fila marcada y vinculada a la original, sin contrato ni coste (AB#100258); si la reutilización se completó con un prompt o resumen (`Reutilizacion.Completada`, AB#100930), la fila persiste además el contrato devuelto y el coste de ese paso. En la rama normal, el documento y su fila de `ResultadosProcesamiento` (una por documento, sustituida en cada reproceso) se escriben con hasta 3 intentos: si otra ejecución del mismo SHA256 se adelanta entre la lectura y la escritura (`DbUpdateException` por fila sustituida o por índice único), la actividad vacía el tracker, relee y repite; gana la última que escribe y cada ejecución conserva su fila en `DocumentoEjecuciones` (AB#101437).
 
 Estados funcionales de cierre del pipeline:
 

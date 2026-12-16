@@ -71,164 +71,174 @@ namespace DocumentIA.Functions.Activities
 
                 var fechaExpiracionBlob = await ResolveFechaExpiracionBlobAsync(salida);
 
-                // 1. Obtener o crear documento base
-                var documento = await _documentoRepo.GetBySHA256Async(salida.Integridad.SHA256);
-
-                if (documento == null)
+                // AB#101437: el documento y su resultado se persisten con reintento. Otra
+                // ejecucion del mismo SHA256 puede dar de alta el documento o sustituir su
+                // fila de ResultadosProcesamiento entre la lectura y la escritura de esta.
+                async Task<DocumentoEntity> PersistirDocumentoYResultadoAsync()
                 {
-                    // AB#100254: el markdown del llamante (Instrucciones.Classification.Markdown)
-                    // no se persiste nunca: es la regla 1 de la spec y gana solo para esa peticion.
-                    // Si la fuente es "Caller" el alta nace sin markdown propio del documento.
-                    var esMarkdownDelCaller = EsMarkdownDelCaller(salida);
-                    var markdownParaPersistir = esMarkdownDelCaller ? null : salida.DetalleEjecucion.Postproceso?.Markdown;
+                    // 1. Obtener o crear documento base
+                    var documento = await _documentoRepo.GetBySHA256Async(salida.Integridad.SHA256);
 
-                    documento = new DocumentoEntity
+                    if (documento == null)
                     {
-                        Guid = salida.Identificacion.Guid,
-                        NombreArchivo = nombreArchivoPersistible,
-                        SHA256 = salida.Integridad.SHA256,
-                        MD5 = salida.Integridad.MD5,
-                        CRC32 = salida.Integridad.CRC32,
-                        TamanoBytes = salida.Integridad.TamanoBytes,
-                        // Guardar la ruta del blob desde la primera persistencia para trazabilidad directa
-                        RutaBlobStorage = salida.Integridad.RutaBlobStorage,
-                        Tipologia = salida.Identificacion.Tipologia,
-                        Estado = salida.Resultado.Estado,
-                        ConfianzaGlobal = salida.Resultado.ConfianzaGlobal,
-                        Paginas = salida.Identificacion.Paginas,
-                        CorrelationId = salida.Identificacion.Guid,
-                        // Solicitante del alta. En reprocesos no se toca: el documento conserva
-                        // quien lo trajo por primera vez y cada reenvio queda en su ejecucion.
-                        SubmittedBy = submittedBy,
-                        // AB#100169: escritura dual mientras la vuelta atras deba ser posible.
-                        // La columna binaria es la forma nueva; la Base64 se mantiene poblada
-                        // para que revertir el codigo o la migracion no pierda ningun markdown.
-                        NormalizacionMarkdownGzip = MarkdownCompression.Compress(markdownParaPersistir),
-                        NormalizacionMarkdownCompressed = MarkdownCompression.CompressToBase64(markdownParaPersistir),
-                        // AB#100254: cobertura del markdown de la ejecucion. NULL si no hay markdown
-                        // (o si el unico markdown disponible es el del llamante, que no se persiste):
-                        // asi la fila nace "sin markdown" y el resolutor la rellenara la proxima vez.
-                        MarkdownPaginas = !string.IsNullOrWhiteSpace(markdownParaPersistir)
-                            && salida.DetalleEjecucion.MarkdownPaginas > 0
-                            ? (int?)salida.DetalleEjecucion.MarkdownPaginas
+                        // AB#100254: el markdown del llamante (Instrucciones.Classification.Markdown)
+                        // no se persiste nunca: es la regla 1 de la spec y gana solo para esa peticion.
+                        // Si la fuente es "Caller" el alta nace sin markdown propio del documento.
+                        var esMarkdownDelCaller = EsMarkdownDelCaller(salida);
+                        var markdownParaPersistir = esMarkdownDelCaller ? null : salida.DetalleEjecucion.Postproceso?.Markdown;
+
+                        documento = new DocumentoEntity
+                        {
+                            Guid = salida.Identificacion.Guid,
+                            NombreArchivo = nombreArchivoPersistible,
+                            SHA256 = salida.Integridad.SHA256,
+                            MD5 = salida.Integridad.MD5,
+                            CRC32 = salida.Integridad.CRC32,
+                            TamanoBytes = salida.Integridad.TamanoBytes,
+                            // Guardar la ruta del blob desde la primera persistencia para trazabilidad directa
+                            RutaBlobStorage = salida.Integridad.RutaBlobStorage,
+                            Tipologia = salida.Identificacion.Tipologia,
+                            Estado = salida.Resultado.Estado,
+                            ConfianzaGlobal = salida.Resultado.ConfianzaGlobal,
+                            Paginas = salida.Identificacion.Paginas,
+                            CorrelationId = salida.Identificacion.Guid,
+                            // Solicitante del alta. En reprocesos no se toca: el documento conserva
+                            // quien lo trajo por primera vez y cada reenvio queda en su ejecucion.
+                            SubmittedBy = submittedBy,
+                            // AB#100169: escritura dual mientras la vuelta atras deba ser posible.
+                            // La columna binaria es la forma nueva; la Base64 se mantiene poblada
+                            // para que revertir el codigo o la migracion no pierda ningun markdown.
+                            NormalizacionMarkdownGzip = MarkdownCompression.Compress(markdownParaPersistir),
+                            NormalizacionMarkdownCompressed = MarkdownCompression.CompressToBase64(markdownParaPersistir),
+                            // AB#100254: cobertura del markdown de la ejecucion. NULL si no hay markdown
+                            // (o si el unico markdown disponible es el del llamante, que no se persiste):
+                            // asi la fila nace "sin markdown" y el resolutor la rellenara la proxima vez.
+                            MarkdownPaginas = !string.IsNullOrWhiteSpace(markdownParaPersistir)
+                                && salida.DetalleEjecucion.MarkdownPaginas > 0
+                                ? (int?)salida.DetalleEjecucion.MarkdownPaginas
+                                : null,
+                            MarkdownCompleto = !string.IsNullOrWhiteSpace(markdownParaPersistir)
+                                && salida.DetalleEjecucion.MarkdownCompleto,
+                            // Registrar IdGDC e IdActivo si están disponibles
+                            IdGDC = salida.Integridad.GestorDocumental,
+                            IdActivo = salida.Integridad.IdActivo,
+                            // === Campos TDN jerárquicos ===
+                            Tdn1 = salida.Identificacion.Tdn1,
+                            Tdn2 = salida.Identificacion.Tdn2,
+                            Matricula = salida.Identificacion.Matricula,
+                            EvidenceUri = salida.DetalleEjecucion.Clasificacion.EvidenceUri,
+                            ClassifierVersion = salida.DetalleEjecucion.Clasificacion.ClassifierVersion,
+                            PagesProcessed = salida.DetalleEjecucion.Clasificacion.PagesProcessed,
+                            FechaCreacion = DateTime.UtcNow,
+                            FechaProceso = salida.Identificacion.FechaProceso,
+                            FechaExpiracionBlob = fechaExpiracionBlob
+                        };
+
+                        documento = await _documentoRepo.AddAsync(documento);
+                        _logger.LogInformation("Nuevo documento creado ID={Id}", documento.Id);
+                    }
+                    else
+                    {
+                        if (string.IsNullOrWhiteSpace(documento.NombreArchivo))
+                        {
+                            documento.NombreArchivo = nombreArchivoPersistible;
+                        }
+
+                        documento.Estado = salida.Resultado.Estado;
+                        documento.ConfianzaGlobal = salida.Resultado.ConfianzaGlobal;
+                        documento.MD5 = salida.Integridad.MD5;
+                        documento.TamanoBytes = salida.Integridad.TamanoBytes;
+                        if (!string.IsNullOrWhiteSpace(salida.Integridad.RutaBlobStorage))
+                        {
+                            // Actualizar ruta solo cuando venga informada para no pisar con null/vacío
+                            documento.RutaBlobStorage = salida.Integridad.RutaBlobStorage;
+                        }
+                        // Actualizar IdGDC/IdActivo si vienen informados
+                        if (!string.IsNullOrWhiteSpace(salida.Integridad.GestorDocumental))
+                        {
+                            documento.IdGDC = salida.Integridad.GestorDocumental;
+                        }
+
+                        if (!string.IsNullOrWhiteSpace(salida.Integridad.IdActivo))
+                        {
+                            documento.IdActivo = salida.Integridad.IdActivo;
+                        }
+
+                        // === Actualizar campos TDN ===
+                        if (!string.IsNullOrWhiteSpace(salida.Identificacion.Tdn1))
+                            documento.Tdn1 = salida.Identificacion.Tdn1;
+                        if (!string.IsNullOrWhiteSpace(salida.Identificacion.Tdn2))
+                            documento.Tdn2 = salida.Identificacion.Tdn2;
+                        if (!string.IsNullOrWhiteSpace(salida.Identificacion.Matricula))
+                            documento.Matricula = salida.Identificacion.Matricula;
+                        if (!string.IsNullOrWhiteSpace(salida.DetalleEjecucion.Clasificacion.EvidenceUri))
+                            documento.EvidenceUri = salida.DetalleEjecucion.Clasificacion.EvidenceUri;
+                        if (!string.IsNullOrWhiteSpace(salida.DetalleEjecucion.Clasificacion.ClassifierVersion))
+                            documento.ClassifierVersion = salida.DetalleEjecucion.Clasificacion.ClassifierVersion;
+                        if (salida.DetalleEjecucion.Clasificacion.PagesProcessed > 0)
+                            documento.PagesProcessed = salida.DetalleEjecucion.Clasificacion.PagesProcessed;
+
+                        // AB#100254: en la actualizacion no se asigna ninguna columna de markdown, y
+                        // ademas DocumentoRepository.UpdateAsync las marca como no modificadas para que
+                        // no viajen en el UPDATE: sin eso, Update() marca toda la entidad y el SaveChanges
+                        // reescribia esas cuatro columnas con lo que se leyo al entrar en la actividad,
+                        // revirtiendo la cobertura que otra ejecucion concurrente del mismo SHA256
+                        // hubiera mejorado entretanto. Su unico escritor es MarkdownResolver, en el
+                        // momento de obtener el markdown y con la regla de cobertura.
+                        documento.FechaExpiracionBlob = fechaExpiracionBlob;
+                        documento.FechaActualizacion = DateTime.UtcNow;
+                        await _documentoRepo.UpdateAsync(documento);
+                        _logger.LogInformation("Documento actualizado ID={Id}", documento.Id);
+                    }
+
+                    // 2. Crear registro en ResultadosProcesamiento (tabla principal de resultados)
+                    var resultado = new ResultadoProcesamientoEntity
+                    {
+                        DocumentoId = documento.Id,
+
+                        // Clasificación
+                        ModeloClasificacion = salida.DetalleEjecucion.Clasificacion.Modelo,
+                        ConfianzaClasificacion = salida.DetalleEjecucion.Clasificacion.Confianza,
+                        FallbackLLM = salida.DetalleEjecucion.Clasificacion.FallbackLLM,
+
+                        // Extracción
+                        ModeloExtraccion = salida.DetalleEjecucion.Extraccion.Modelo,
+                        LayoutEnabled = salida.DetalleEjecucion.Extraccion.LayoutEnabled,
+                        DatosExtraidosJson = JsonSerializer.Serialize(salida.DatosExtraidos),
+
+                        // Postproceso
+                        NormalizacionesJson = salida.DetalleEjecucion.Postproceso?.Normalizaciones != null
+                            ? JsonSerializer.Serialize(salida.DetalleEjecucion.Postproceso.Normalizaciones)
                             : null,
-                        MarkdownCompleto = !string.IsNullOrWhiteSpace(markdownParaPersistir)
-                            && salida.DetalleEjecucion.MarkdownCompleto,
-                        // Registrar IdGDC e IdActivo si están disponibles
-                        IdGDC = salida.Integridad.GestorDocumental,
-                        IdActivo = salida.Integridad.IdActivo,
-                        // === Campos TDN jerárquicos ===
-                        Tdn1 = salida.Identificacion.Tdn1,
-                        Tdn2 = salida.Identificacion.Tdn2,
-                        Matricula = salida.Identificacion.Matricula,
-                        EvidenceUri = salida.DetalleEjecucion.Clasificacion.EvidenceUri,
-                        ClassifierVersion = salida.DetalleEjecucion.Clasificacion.ClassifierVersion,
-                        PagesProcessed = salida.DetalleEjecucion.Clasificacion.PagesProcessed,
-                        FechaCreacion = DateTime.UtcNow,
-                        FechaProceso = salida.Identificacion.FechaProceso,
-                        FechaExpiracionBlob = fechaExpiracionBlob
+                        ValidacionesJson = salida.DetalleEjecucion.Postproceso?.Validaciones != null
+                            ? JsonSerializer.Serialize(salida.DetalleEjecucion.Postproceso.Validaciones)
+                            : null,
+                        InconsistenciasJson = salida.DetalleEjecucion.Postproceso?.Inconsistencias != null
+                            ? JsonSerializer.Serialize(salida.DetalleEjecucion.Postproceso.Inconsistencias)
+                            : null,
+
+                        // Integración
+                        ModuloIntegracion = string.Join(",",
+                            salida.DetalleEjecucion.Integracion?.Plugins?.Select(p => p.PluginKey) ?? Enumerable.Empty<string>()),
+                        ResultadoIntegracion = salida.DetalleEjecucion.Integracion?.Estado ?? "DESCONOCIDO",
+
+                        // Tiempos
+                        TiempoNormalizacionMs = GetTiempoMs(salida.DetalleEjecucion.Extraccion.TiemposMs, "Normalize"),
+                        TiempoClasificacionMs = GetTiempoMs(salida.DetalleEjecucion.Extraccion.TiemposMs, "Classify"),
+                        TiempoExtraccionMs = GetTiempoMs(salida.DetalleEjecucion.Extraccion.TiemposMs, "Extract"),
+
+                        FechaCreacion = DateTime.UtcNow
                     };
 
-                    documento = await _documentoRepo.AddAsync(documento);
-                    _logger.LogInformation("Nuevo documento creado ID={Id}", documento.Id);
-                }
-                else
-                {
-                    if (string.IsNullOrWhiteSpace(documento.NombreArchivo))
-                    {
-                        documento.NombreArchivo = nombreArchivoPersistible;
-                    }
-
-                    documento.Estado = salida.Resultado.Estado;
-                    documento.ConfianzaGlobal = salida.Resultado.ConfianzaGlobal;
-                    documento.MD5 = salida.Integridad.MD5;
-                    documento.TamanoBytes = salida.Integridad.TamanoBytes;
-                    if (!string.IsNullOrWhiteSpace(salida.Integridad.RutaBlobStorage))
-                    {
-                        // Actualizar ruta solo cuando venga informada para no pisar con null/vacío
-                        documento.RutaBlobStorage = salida.Integridad.RutaBlobStorage;
-                    }
-                    // Actualizar IdGDC/IdActivo si vienen informados
-                    if (!string.IsNullOrWhiteSpace(salida.Integridad.GestorDocumental))
-                    {
-                        documento.IdGDC = salida.Integridad.GestorDocumental;
-                    }
-
-                    if (!string.IsNullOrWhiteSpace(salida.Integridad.IdActivo))
-                    {
-                        documento.IdActivo = salida.Integridad.IdActivo;
-                    }
-
-                    // === Actualizar campos TDN ===
-                    if (!string.IsNullOrWhiteSpace(salida.Identificacion.Tdn1))
-                        documento.Tdn1 = salida.Identificacion.Tdn1;
-                    if (!string.IsNullOrWhiteSpace(salida.Identificacion.Tdn2))
-                        documento.Tdn2 = salida.Identificacion.Tdn2;
-                    if (!string.IsNullOrWhiteSpace(salida.Identificacion.Matricula))
-                        documento.Matricula = salida.Identificacion.Matricula;
-                    if (!string.IsNullOrWhiteSpace(salida.DetalleEjecucion.Clasificacion.EvidenceUri))
-                        documento.EvidenceUri = salida.DetalleEjecucion.Clasificacion.EvidenceUri;
-                    if (!string.IsNullOrWhiteSpace(salida.DetalleEjecucion.Clasificacion.ClassifierVersion))
-                        documento.ClassifierVersion = salida.DetalleEjecucion.Clasificacion.ClassifierVersion;
-                    if (salida.DetalleEjecucion.Clasificacion.PagesProcessed > 0)
-                        documento.PagesProcessed = salida.DetalleEjecucion.Clasificacion.PagesProcessed;
-
-                    // AB#100254: en la actualizacion no se asigna ninguna columna de markdown, y
-                    // ademas DocumentoRepository.UpdateAsync las marca como no modificadas para que
-                    // no viajen en el UPDATE: sin eso, Update() marca toda la entidad y el SaveChanges
-                    // reescribia esas cuatro columnas con lo que se leyo al entrar en la actividad,
-                    // revirtiendo la cobertura que otra ejecucion concurrente del mismo SHA256
-                    // hubiera mejorado entretanto. Su unico escritor es MarkdownResolver, en el
-                    // momento de obtener el markdown y con la regla de cobertura.
-                    documento.FechaExpiracionBlob = fechaExpiracionBlob;
-                    documento.FechaActualizacion = DateTime.UtcNow;
-                    await _documentoRepo.UpdateAsync(documento);
-                    _logger.LogInformation("Documento actualizado ID={Id}", documento.Id);
+                    // Guardar ResultadosProcesamiento
+                    _context.ResultadosProcesamiento.Add(resultado);
+                    await _context.SaveChangesAsync();
+                    _logger.LogInformation("Resultado procesamiento guardado ID={Id}", resultado.Id);
+                    return documento;
                 }
 
-                // 2. Crear registro en ResultadosProcesamiento (tabla principal de resultados)
-                var resultado = new ResultadoProcesamientoEntity
-                {
-                    DocumentoId = documento.Id,
-
-                    // Clasificación
-                    ModeloClasificacion = salida.DetalleEjecucion.Clasificacion.Modelo,
-                    ConfianzaClasificacion = salida.DetalleEjecucion.Clasificacion.Confianza,
-                    FallbackLLM = salida.DetalleEjecucion.Clasificacion.FallbackLLM,
-
-                    // Extracción
-                    ModeloExtraccion = salida.DetalleEjecucion.Extraccion.Modelo,
-                    LayoutEnabled = salida.DetalleEjecucion.Extraccion.LayoutEnabled,
-                    DatosExtraidosJson = JsonSerializer.Serialize(salida.DatosExtraidos),
-
-                    // Postproceso
-                    NormalizacionesJson = salida.DetalleEjecucion.Postproceso?.Normalizaciones != null
-                        ? JsonSerializer.Serialize(salida.DetalleEjecucion.Postproceso.Normalizaciones)
-                        : null,
-                    ValidacionesJson = salida.DetalleEjecucion.Postproceso?.Validaciones != null
-                        ? JsonSerializer.Serialize(salida.DetalleEjecucion.Postproceso.Validaciones)
-                        : null,
-                    InconsistenciasJson = salida.DetalleEjecucion.Postproceso?.Inconsistencias != null
-                        ? JsonSerializer.Serialize(salida.DetalleEjecucion.Postproceso.Inconsistencias)
-                        : null,
-
-                    // Integración
-                    ModuloIntegracion = string.Join(",",
-                        salida.DetalleEjecucion.Integracion?.Plugins?.Select(p => p.PluginKey) ?? Enumerable.Empty<string>()),
-                    ResultadoIntegracion = salida.DetalleEjecucion.Integracion?.Estado ?? "DESCONOCIDO",
-
-                    // Tiempos
-                    TiempoNormalizacionMs = GetTiempoMs(salida.DetalleEjecucion.Extraccion.TiemposMs, "Normalize"),
-                    TiempoClasificacionMs = GetTiempoMs(salida.DetalleEjecucion.Extraccion.TiemposMs, "Classify"),
-                    TiempoExtraccionMs = GetTiempoMs(salida.DetalleEjecucion.Extraccion.TiemposMs, "Extract"),
-
-                    FechaCreacion = DateTime.UtcNow
-                };
-
-                // Guardar ResultadosProcesamiento
-                _context.ResultadosProcesamiento.Add(resultado);
-                await _context.SaveChangesAsync();
-                _logger.LogInformation("Resultado procesamiento guardado ID={Id}", resultado.Id);
+                var documentoPersistido = await ConReintentoAnteConflictoAsync(
+                    PersistirDocumentoYResultadoAsync, salida.Integridad.SHA256);
 
                 // 3. Crear registro de ejecucion con historico completo
                 var markdownPostproceso = salida.DetalleEjecucion.Postproceso?.Markdown;
@@ -250,7 +260,7 @@ namespace DocumentIA.Functions.Activities
 
                 var ejecucion = new DocumentoEjecucionEntity
                 {
-                    DocumentoId = documento.Id,
+                    DocumentoId = documentoPersistido.Id,
                     EjecucionGuid = Guid.NewGuid().ToString(),
                     FechaEjecucion = DateTime.UtcNow,
                     InstanceId = salida.DetalleEjecucion.InstanceId,
@@ -397,7 +407,7 @@ namespace DocumentIA.Functions.Activities
                 // 5. Registrar auditoria
                 await _auditoriaRepo.AddAsync(new AuditoriaEntity
                 {
-                    DocumentoId = documento.Id,
+                    DocumentoId = documentoPersistido.Id,
                     Accion = "Procesamiento Completo",
                     Nivel = salida.Resultado.Estado == "OK" ? "Info" : "Warning",
                     Mensaje = $"Documento procesado con estado {salida.Resultado.Estado}",
@@ -415,6 +425,37 @@ namespace DocumentIA.Functions.Activities
             {
                 _logger.LogError(ex, "Error durante la persistencia");
                 throw;
+            }
+        }
+
+        private const int MaxIntentosPersistencia = 3;
+
+        /// <summary>
+        /// AB#101437: repite la persistencia del documento y su resultado cuando otra ejecucion
+        /// del mismo SHA256 se ha adelantado (fila sustituida o indice unico). Antes de repetir
+        /// se vacia el tracker, para releer el estado real, y se espera un tiempo corto aleatorio
+        /// para no volver a coincidir. Agotados los intentos, la excepcion sale tal cual.
+        /// </summary>
+        private async Task<DocumentoEntity> ConReintentoAnteConflictoAsync(
+            Func<Task<DocumentoEntity>> persistir, string sha256)
+        {
+            for (var intento = 1; ; intento++)
+            {
+                try
+                {
+                    return await persistir();
+                }
+                catch (DbUpdateException ex) when (intento < MaxIntentosPersistencia)
+                {
+                    _logger.LogWarning(
+                        ex,
+                        "Conflicto al persistir el documento {Sha256} (intento {Intento} de {MaxIntentos}); se relee y se repite",
+                        sha256,
+                        intento,
+                        MaxIntentosPersistencia);
+                    _context.ChangeTracker.Clear();
+                    await Task.Delay(Random.Shared.Next(50, 200));
+                }
             }
         }
 
