@@ -361,10 +361,16 @@ directa con `CERA46_v1` correcta, smoke e2e de PRE 6/6 y `-DryRun` final con
 los nueve en `ok`. La
 cuota `DataZoneStandard` de la suscripción de PRE se comprobó antes con la API
 `modelCapacities` (1000 / 6000 / 2000 unidades libres en westeurope para
-gpt-4.1 / gpt-4.1-mini / text-embedding-3-large). PRO sigue en
-`GlobalStandard` hasta su PBI de la Feature AB#101628; `deployments.prod.json`
-es `observed` y el script lo rechaza, así que PRO se hará a mano o por
-Plataforma. Estado anterior
+gpt-4.1 / gpt-4.1-mini / text-embedding-3-large). PRO se hizo el 2026-12-17
+(AB#101779) con el mismo procedimiento y un run manual del script,
+`-Environment prod -RecreateOnSkuChange -Account <cuenta>`: primero
+`srbaisrv-westeurope` (14:52 UTC, 6, 4 y 3 s de corte) y después
+`upe48-mm2avmdm-swedencentral` (5, 3 y 3 s), conservando capacidad y
+`versionUpgradeOption` (`NoAutoUpgrade` en los embeddings). Comprobado después
+con una clasificación por embeddings (v5) y una extracción de Content
+Understanding en PRO. En PRO queda `gpt-4o` en `GlobalStandard` (sin uso)
+hasta su retirada con AB#99940; `deployments.prod.json` es `desired` desde el
+ADR-010. Estado anterior
 (2026-09-22): `gpt-5-mini` (DataZoneStandard x50) creado en 5 s; el resto ya
 existía.
 

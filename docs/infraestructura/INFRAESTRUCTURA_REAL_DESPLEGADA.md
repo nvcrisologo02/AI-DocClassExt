@@ -1,6 +1,6 @@
 # Infraestructura Real Desplegada — DEV / PRE / PRO
 
-> Última revisión: 2026-12-09 (AB#101629 y AB#101635: deployments de OpenAI de DEV y PRE recreados en `DataZoneStandard` y `gpt-4o` borrado en ambos; PRO sigue en `GlobalStandard`). Revisión previa: 2026-11-26 (AB#101570, cifra de entidades del `DocumentIADbContext`: 14 con `ReleaseAplicada`). Revisión previa: 2026-11-25 (AB#101553, validación TLS del GDC contra la CA de SAREB; verificada en DEV el 2026-11-25; PRE y PRO con la siguiente release). Revisiones previas: 2026-11-25 (AB#101450, retirada de los app settings heredados sin efecto), 2026-11-22 (AB#101447, contraste con `azure-pipelines*.yml`, `infra/ai/pipeline-variables.yml`, `infra/ai/deployments.*.json` y el código). Lo que no se ha podido comprobar contra Azure en esta revisión se marca como tal.
+> Última revisión: 2026-12-17 (AB#101779: los seis deployments `gpt-4.1-*`, `gpt-4.1-mini-*` y `text-embedding-3-large-*` de PRO recreados en `DataZoneStandard`; en PRO queda `gpt-4o` en `GlobalStandard` hasta su retirada con AB#99940. AB#101778: la aplicación de PRO lee los documentos de `srbstgproapppdocai`). Revisión previa: 2026-12-09 (AB#101629 y AB#101635: deployments de OpenAI de DEV y PRE recreados en `DataZoneStandard` y `gpt-4o` borrado en ambos; PRO sigue en `GlobalStandard`). Revisión previa: 2026-11-26 (AB#101570, cifra de entidades del `DocumentIADbContext`: 14 con `ReleaseAplicada`). Revisión previa: 2026-11-25 (AB#101553, validación TLS del GDC contra la CA de SAREB; verificada en DEV el 2026-11-25; PRE y PRO con la siguiente release). Revisiones previas: 2026-11-25 (AB#101450, retirada de los app settings heredados sin efecto), 2026-11-22 (AB#101447, contraste con `azure-pipelines*.yml`, `infra/ai/pipeline-variables.yml`, `infra/ai/deployments.*.json` y el código). Lo que no se ha podido comprobar contra Azure en esta revisión se marca como tal.
 
 ## 🌐 Modelo multi-entorno
 
@@ -84,19 +84,20 @@ Verificado con `az resource list` sobre cada RG (todos los recursos en **West Eu
 
 Pendientes de la Fase 3 (AB#100302 / AB#100321): Plataforma retira los roles de `srbappdevdocai` y `srbapppredocai` sobre `upe48-mm2avmdm-swedencentral`, `srbaisrv-westeurope` y `srbdiprodocai` (Step 3); borrado de las 6 tablas `ModeloConfigs__bak_*` de PRO, ya sin keys, previsto el 2026-10-15 (comprobado el 2026-11-23: las dos identidades conservan Cognitive Services User sobre los tres recursos de IA de PRO y las 6 tablas `ModeloConfigs__bak_*` siguen en la BD de PRO; AB#100321 sigue en Committed, bloqueado en Plataforma).
 
-**Deployments de OpenAI por recurso PROD** (verificado con `az cognitiveservices account deployment list`; los sufijos numéricos son aleatorios y no coinciden entre recursos):
+**Deployments de OpenAI por recurso PROD** (verificado con `az cognitiveservices account deployment list` el 2026-12-17 tras AB#101779; los sufijos numéricos son aleatorios y no coinciden entre recursos):
 
 | Deployment | Modelo (versión) | SKU | Capacidad | Recurso |
 |-----------|------------------|-----|-----------|---------|
 | `gpt-4o-mini` | ⚠️ **`gpt-4.1-mini`** (2025-04-14) — el nombre engaña | Standard | 150 | Sweden Central |
-| `gpt-4.1-715420` | `gpt-4.1` (2025-04-14) | GlobalStandard | 150 | Sweden Central |
-| `gpt-4.1-mini-622960` | `gpt-4.1-mini` (2025-04-14) | GlobalStandard | 250 | Sweden Central |
+| `gpt-4.1-715420` | `gpt-4.1` (2025-04-14) | DataZoneStandard | 150 | Sweden Central |
+| `gpt-4.1-mini-622960` | `gpt-4.1-mini` (2025-04-14) | DataZoneStandard | 250 | Sweden Central |
 | `gpt-4o` | `gpt-4o` (2024-11-20) | GlobalStandard | 250 | Sweden Central |
-| `text-embedding-3-large-030358` | `text-embedding-3-large` (1) | GlobalStandard | 150 | Sweden Central |
+| `text-embedding-3-large-030358` | `text-embedding-3-large` (1) | DataZoneStandard | 150 | Sweden Central |
 | `gpt-5-mini` | `gpt-5-mini` (2025-08-07) | DataZoneStandard | 50 | Sweden Central |
-| `gpt-4.1-892749` | `gpt-4.1` (2025-04-14) | GlobalStandard | 250 | West Europe |
-| `gpt-4.1-mini-590191` | `gpt-4.1-mini` (2025-04-14) | GlobalStandard | 250 | West Europe |
-| `text-embedding-3-large-010650` | `text-embedding-3-large` (1) | GlobalStandard | 250 | West Europe |
+| `gpt-5.6-luna` | `gpt-5.6-luna` (2026-07-09) | DataZoneStandard | 150 | Sweden Central |
+| `gpt-4.1-892749` | `gpt-4.1` (2025-04-14) | DataZoneStandard | 250 | West Europe |
+| `gpt-4.1-mini-590191` | `gpt-4.1-mini` (2025-04-14) | DataZoneStandard | 250 | West Europe |
+| `text-embedding-3-large-010650` | `text-embedding-3-large` (1) | DataZoneStandard | 250 | West Europe |
 | `gpt-5-mini` | `gpt-5-mini` (2025-08-07) | DataZoneStandard | 50 | West Europe |
 
 
