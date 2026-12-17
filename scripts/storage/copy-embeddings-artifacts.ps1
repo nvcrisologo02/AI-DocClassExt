@@ -2,7 +2,7 @@
 <#
 .SYNOPSIS
     Copia verificada de los artefactos del clasificador por embeddings entre los storages
-    de documentos de dos entornos (AB#101570).
+    de documentos de dos entornos (AB#101570, AB#101778).
 
 .DESCRIPTION
     El clasificador por embeddings carga su artefacto desde el contenedor documentai del
@@ -38,7 +38,10 @@
     Cuentas (contenedor documentai en todas):
       dev  srbstgdevdocai
       pre  srbstgpredocai
-      prod srbstgprodocai
+      prod srbstgproapppdocai
+    En PRO la aplicacion lee los documentos y el artefacto de la cuenta del task hub
+    (AzureStorageConnectionString apunta a srbstgproapppdocai, con tres p), no de
+    srbstgprodocai. Copiar a srbstgprodocai deja el clasificador sin artefacto (AB#101778).
 
 .PARAMETER Version
     Version del artefacto, con formato vN (por ejemplo v5).
@@ -69,7 +72,7 @@ $ErrorActionPreference = "Stop"
 $cuentas = @{
     dev  = 'srbstgdevdocai'
     pre  = 'srbstgpredocai'
-    prod = 'srbstgprodocai'
+    prod = 'srbstgproapppdocai'
 }
 $contenedor = 'documentai'
 $prefijo = "modelos/clasificador-embeddings/$Version/"
