@@ -107,3 +107,13 @@ modelos/clasificador-embeddings/v5/paridad-v5.json                     704.962 b
 Tamaño y MD5 iguales a los del origen y a los de PRE. A las 14:02Z no había aún ninguna clasificación nueva en PRO
 (ni traza de carga ni evento Classification.Embeddings): la carga con v5 queda por comprobar en la siguiente
 clasificación sin tipología esperada.
+
+=== COMPROBACION DE v5, 2026-12-17 14:24 UTC
+Entre las 14:01Z y las 14:19Z, 64 ejecuciones no reutilizadas, todas con tipologia esperada (sin bloque Embeddings).
+Con si del usuario se envio a PRO un documento del corpus de embeddings (CERJ-23_ (1).pdf, 87.547 bytes) con el runner
+E2E y un caso unico: classificationOnly, maxPagesForClassificationOnly 3, skipGDCUpload, sin tipologia esperada
+(SubmittedBy e2e-postdeploy). Resultado PASS, estado OK.
+Ejecucion 171908, 14:24:12Z: Embeddings.VersionModelo v5 · Decision DerivarGpt · Motivo sin_tipologia · Confianza 0,6246 ·
+Error null. Tipologia final (GPT): ESCR-26. El artefacto v5 se carga en PRO; ningun artefacto_no_disponible desde las 14:01Z.
+DryRun del script corregido (AB#101778), -Version v5 -TargetEnvironment prod -SourceEnvironment pre: destino
+srbstgproapppdocai, los dos blobs en estado present con el mismo MD5 que PRE.
