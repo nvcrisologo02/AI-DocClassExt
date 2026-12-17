@@ -44,18 +44,18 @@ steps:
         if ($LASTEXITCODE -ne 0) { throw "copy-labeling-dataset.ps1 $id termino con codigo $LASTEXITCODE" }
       }
 
-# 2. Deployments de modelo: fuera de prod, porque PRO no cambia de
-#    recursos por este pipeline (enmienda 2026-09-24). SC de entorno.
-- ${{ if ne(parameters.targetEnvironment, 'prod') }}:
-  - task: AzureCLI@2
-    displayName: apply-deployments.ps1
-    inputs:
-      azureSubscription: '${{ parameters.targetServiceConnection }}'
-      scriptType: 'pscore'
-      scriptLocation: 'inlineScript'
-      inlineScript: |
-        pwsh -File ./scripts/ai/apply-deployments.ps1 -Environment ${{ parameters.targetEnvironment }} ${{ parameters.dryRunArg }}
-        if ($LASTEXITCODE -ne 0) { throw "apply-deployments.ps1 termino con codigo $LASTEXITCODE" }
+# 2. Deployments de modelo, tambien en prod desde 2026-12-10 (ADR-010; antes prod quedaba fuera por la
+#    enmienda 2026-09-24): crea los que declara deployments.<env>.json y faltan; nunca modifica ni borra
+#    uno existente. SC de entorno.
+- task: AzureCLI@2
+  displayName: apply-deployments.ps1
+  inputs:
+    azureSubscription: '${{ parameters.targetServiceConnection }}'
+    scriptType: 'pscore'
+    scriptLocation: 'inlineScript'
+    inlineScript: |
+      pwsh -File ./scripts/ai/apply-deployments.ps1 -Environment ${{ parameters.targetEnvironment }} ${{ parameters.dryRunArg }}
+      if ($LASTEXITCODE -ne 0) { throw "apply-deployments.ps1 termino con codigo $LASTEXITCODE" }
 
 # 3. Analyzers de CU (cuenta primaria y secundaria), 4. modelos y
 #    clasificadores de DI.

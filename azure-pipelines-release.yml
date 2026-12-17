@@ -639,7 +639,9 @@ stages:
         sourceEnvironment: '${{ variables.sourceEnvironment }}'
         routeArgs: '${{ variables.routeArgs }}'
         dryRunArg: '${{ variables.dryRunArg }}'
-        runValidation: ${{ ne(parameters.targetEnvironment, 'dev') }}
+        # Solo en pre. En prod no se valida (2026-12-10, run 80395): los analyzers de PRO son los originales,
+        # la copia los deja en skip y la comparacion PRE/PRO cae por ruido del modelo bajo el umbral.
+        runValidation: ${{ eq(parameters.targetEnvironment, 'pre') }}
         cuSecondaryAnalyzers: '$(cuSecondaryAnalyzers)'
         artifactName: 'ai-artifacts-${{ parameters.targetEnvironment }}-$(System.JobAttempt)'
 

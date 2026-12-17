@@ -1,0 +1,17 @@
+[
+  {
+    "ruta": "scripts/migrations/gpt56-luna/aplicar-luna.ps1",
+    "hash": "f0e1bdb9b815d3b889a774c1477bdc2862499d8a1e36f2471cdae605c5b5d66d",
+    "resultado": "Aplicado"
+  },
+  {
+    "ruta": "scripts/storage/copy-embeddings-artifacts.ps1",
+    "hash": "5d5f33604f353e2b7f803216921a7bc2962c4714d9b30fa635c9feb9d762b148",
+    "resultado": "Aplicado"
+  },
+  {
+    "ruta": "scripts/migrations/clasificador-embeddings/07-modeloconfig-embeddings-modo-version.sql",
+    "hash": "9d89628eb67d50461785d0be3f36320eaee7c276aa2fb881039960f0ddc9eb6c",
+    "resultado": "Aplicado"
+  }
+]

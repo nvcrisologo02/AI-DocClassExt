@@ -65,7 +65,7 @@ IF @pFlags + @pTipo = 0
 ELSE
 BEGIN
     -- 1. Backups
-    DECLARE @ts NVARCHAR(20) = FORMAT(SYSUTCDATETIME(), 'yyyyMMdd_HHmmss');
+    DECLARE @ts NVARCHAR(20) = FORMAT(SYSUTCDATETIME(), 'yyyyMMdd_HHmmssfff');
     DECLARE @bakM SYSNAME = CONCAT('ModeloConfigs__bak_', @ts);
     DECLARE @bakT SYSNAME = CONCAT('Tipologias__bak_', @ts);
     DECLARE @sql NVARCHAR(MAX) = CONCAT('SELECT * INTO dbo.', QUOTENAME(@bakM), ' FROM dbo.ModeloConfigs;');

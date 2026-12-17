@@ -95,6 +95,7 @@ Arquitectura, infraestructura, modelo de datos y decisiones.
 | [decisiones/ADR-007-pipeline-release-un-boton-templates-vuelta-atras.md](decisiones/ADR-007-pipeline-release-un-boton-templates-vuelta-atras.md) | Pipeline de release de un botón por step templates con vuelta atrás automática (hito 1 en la rama de AB#101570; pipeline `Release` en el hito 2) | vigente (aceptada) |
 | [decisiones/ADR-008-aprobaciones-al-principio-pipeline-release.md](decisiones/ADR-008-aprobaciones-al-principio-pipeline-release.md) | Dos aprobaciones secuenciales (tres desde 2026-11-30, nota posterior) al principio de la pipeline `Release` con ManualValidation; sustituye el punto «una aprobación por run» del ADR-007 (hito 2) | vigente (aceptada) |
 | [decisiones/ADR-009-tipo-despliegue-datazone-modelos-ia.md](decisiones/ADR-009-tipo-despliegue-datazone-modelos-ia.md) | `DataZoneStandard` como tipo de despliegue por defecto de los modelos de OpenAI; recreación con el mismo nombre vía `apply-deployments.ps1 -RecreateOnSkuChange`; aplicado en DEV y PRE el 2026-12-09 (AB#101629, AB#101635), PRO en la Feature AB#101628 | vigente (aceptada) |
+| [decisiones/ADR-010-deployments-de-modelo-en-pro-por-pipeline.md](decisiones/ADR-010-deployments-de-modelo-en-pro-por-pipeline.md) | La pipeline crea en PRO los deployments de modelo declarados que falten; sustituye la consecuencia «`apply-deployments.ps1` sigue fuera de PRO» del ADR-001 | vigente (aceptada) |
 | [infraestructura/INFRAESTRUCTURA_DESPLIEGUE.md](infraestructura/INFRAESTRUCTURA_DESPLIEGUE.md) | Plantilla genérica Staging/Production que no refleja lo desplegado | sustituido por INFRAESTRUCTURA_REAL_DESPLEGADA |
 
 ## Familia explotación
@@ -149,7 +150,7 @@ docs/
 ├── 08_CHECKLISTS_DESPLIEGUE.md
 ├── 15_API_DOCUMENTATION_V1_4.md        (sustituido)
 ├── contratos/          CONTRATO_API_HTTP, PLANTILLA_PLUGINS_JSON
-├── decisiones/         ADR-001 … ADR-009
+├── decisiones/         ADR-001 … ADR-010
 ├── diagrams/           UMBRAL_PRIORIZACION, CONFIANZA_UMBRAL (sustituido), fuentes .mmd
 ├── especificaciones/   DATA_MODELS_ER_DIAGRAM, ASSETRESOLVER, GDC_SINTWS, PROMPTS_CONFIGURABLES, PROMPT_CLASIFICACION_COMPLETO, LIMITE_PAGINAS, OPTIMIZACION_ALMACENAMIENTO_BD_PRO
 ├── guias/              QUICKSTART, HOST_LOCAL_CONTRA_DEV, EXTENSIBILIDAD_PLUGIN_SYSTEM, EXTRACCION_CU, CLASIFICACION_DOCUMENTOS, CLASIFICACION_RESTRINGIDA, TROUBLESHOOTING, EASYAUTH_ADMIN, RESTRICCION_ACCESO_ADMIN, SOLICITUD_APP_REGISTRATION_ADMIN

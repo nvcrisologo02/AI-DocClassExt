@@ -45,7 +45,7 @@ IF @antesPascal + @antesCamel = 0
 ELSE
 BEGIN
     -- 1. Backup de la tabla
-    DECLARE @bak SYSNAME = CONCAT('Tipologias__bak_', FORMAT(SYSUTCDATETIME(), 'yyyyMMdd_HHmmss'));
+    DECLARE @bak SYSNAME = CONCAT('Tipologias__bak_', FORMAT(SYSUTCDATETIME(), 'yyyyMMdd_HHmmssfff'));
     DECLARE @sql NVARCHAR(MAX) = CONCAT('SELECT * INTO dbo.', QUOTENAME(@bak), ' FROM dbo.Tipologias;');
     EXEC sp_executesql @sql;
     PRINT CONCAT('Backup creado: dbo.', @bak);

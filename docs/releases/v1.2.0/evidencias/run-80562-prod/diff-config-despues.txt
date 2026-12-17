@@ -1,0 +1,20 @@
+   (clave Codigo; columnas: Id, Codigo, Nombre, Descripcion, TDN2_Prompt; se ignoran Id)
+== CatalogoTdn1: config-v1.2.0-prod-despues.sql 60 filas | config-v1.2.0-pre.sql 60 filas | solo en A 0 | solo en B 0 | distintas 0
+   (clave Codigo; columnas: Id, Codigo, Nombre, Descripcion, CodigoTdn1, Tdn1Id; se ignoran Id)
+== CatalogoTdn2: config-v1.2.0-prod-despues.sql 1188 filas | config-v1.2.0-pre.sql 1188 filas | solo en A 0 | solo en B 0 | distintas 0
+   (clave Key; columnas: Id, Tipo, Key, Provider, Activo, ConfiguracionJson, FechaCreacion, FechaActualizacion, CreadoPor; se ignoran CreadoPor, FechaActualizacion, FechaCreacion, Id)
+== ModeloConfigs: config-v1.2.0-prod-despues.sql 33 filas | config-v1.2.0-pre.sql 33 filas | solo en A 0 | solo en B 0 | distintas 0
+   (clave TipologiaCodigo; columnas: Id, TipologiaCodigo, ConfiguracionJson, Estado, FechaCreacion, FechaActualizacion, PublicadaEn, PublicadaPor; se ignoran FechaActualizacion, FechaCreacion, Id, PublicadaEn, PublicadaPor)
+== PluginTipologiaConfigs: config-v1.2.0-prod-despues.sql 5 filas | config-v1.2.0-pre.sql 5 filas | solo en A 0 | solo en B 0 | distintas 0
+   (clave PromptKey+Version; columnas: Id, PromptKey, Version, Content, IsActive, Description, CreatedAtUtc, CreatedBy, UpdatedAtUtc, UpdatedBy, PublishedAtUtc, PublishedBy; se ignoran CreatedAtUtc, Id, UpdatedAtUtc)
+== PromptTemplates: config-v1.2.0-prod-despues.sql 8 filas | config-v1.2.0-pre.sql 8 filas | solo en A 0 | solo en B 0 | distintas 0
+   (clave Codigo; columnas: Id, Codigo, Nombre, Version, Activa, ConfiguracionJson, FechaCreacion, FechaActualizacion, CreadoPor, Estado, PublicadaEn, PublicadaPor, VersionPublicada; se ignoran CreadoPor, FechaActualizacion, FechaCreacion, Id, PublicadaEn, PublicadaPor)
+== Tipologias: config-v1.2.0-prod-despues.sql 239 filas | config-v1.2.0-pre.sql 239 filas | solo en A 0 | solo en B 0 | distintas 2
+   distinta   PK=cncv.58 [NULL | cncv.58 | Cobros de regularizaci�n espec�ficos: Pl�(51 chars) | 1.0] -> ConfiguracionJson
+        ConfiguracionJson: A={"tipologiaId":"cncv.58","tipologiaNombre":"Cobros de regularizaci�n e�(1812 chars)
+                           B={"tipologiaId":"cncv.58","tipologiaNombre":"Cobros de regularizaci�n e�(1844 chars)
+   distinta   PK=comu.46 [NULL | comu.46 | Posesi�n activo: gestiones extrajudicial�(51 chars) | 1.0] -> ConfiguracionJson
+        ConfiguracionJson: A={"tipologiaId":"comu.46","tipologiaNombre":"Posesi�n activo: gestiones�(2084 chars)
+                           B={"tipologiaId":"comu.46","tipologiaNombre":"Posesi�n activo: gestiones�(2116 chars)
+== altas: 0 (solo en B, por clave natural) -> D:\a\_work\_temp/altas-pendientes.sql
+   alias de ModeloConfigs: (ninguno)
