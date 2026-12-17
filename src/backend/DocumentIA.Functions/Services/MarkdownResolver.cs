@@ -1,6 +1,5 @@
 using DocumentIA.Core.Models;
 using DocumentIA.Core.Services;
-using DocumentIA.Data.Entities;
 using DocumentIA.Data.Repositories;
 using DocumentIA.Functions.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
@@ -237,28 +236,16 @@ public sealed class MarkdownResolver : IMarkdownResolver
         };
     }
 
-    private async Task<DocumentoEntity?> BuscarFilaAsync(ContextoMarkdown contexto, CancellationToken cancellationToken)
+    // Solo las columnas de markdown, por SHA256 y luego MD5: la entidad con Include(Resultado)
+    // agotaba el CommandTimeout del S0 tras la limpieza nocturna de blobs (AB#100951).
+    private async Task<MarkdownPersistido?> BuscarFilaAsync(ContextoMarkdown contexto, CancellationToken cancellationToken)
     {
         try
         {
             using var scope = _scopeFactory.CreateScope();
             var repo = scope.ServiceProvider.GetRequiredService<IDocumentoRepository>();
 
-            if (!string.IsNullOrWhiteSpace(contexto.Sha256))
-            {
-                var porSha = await repo.GetBySHA256Async(contexto.Sha256);
-                if (porSha is not null)
-                {
-                    return porSha;
-                }
-            }
-
-            if (!string.IsNullOrWhiteSpace(contexto.Md5))
-            {
-                return await repo.GetByMD5Async(contexto.Md5);
-            }
-
-            return null;
+            return await repo.GetMarkdownPersistidoAsync(contexto.Sha256, contexto.Md5);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -273,15 +260,15 @@ public sealed class MarkdownResolver : IMarkdownResolver
         }
     }
 
-    private static ResultadoMarkdown? DesdeFila(DocumentoEntity? fila)
+    private static ResultadoMarkdown? DesdeFila(MarkdownPersistido? fila)
     {
         if (fila is null)
         {
             return null;
         }
 
-        var markdown = MarkdownCompression.Decompress(fila.NormalizacionMarkdownGzip)
-            ?? MarkdownCompression.DecompressFromBase64(fila.NormalizacionMarkdownCompressed);
+        var markdown = MarkdownCompression.Decompress(fila.Gzip)
+            ?? MarkdownCompression.DecompressFromBase64(fila.Base64);
 
         if (string.IsNullOrWhiteSpace(markdown))
         {
@@ -291,8 +278,8 @@ public sealed class MarkdownResolver : IMarkdownResolver
         return new ResultadoMarkdown
         {
             Markdown = markdown,
-            Paginas = fila.MarkdownPaginas ?? 0,
-            Completo = fila.MarkdownCompleto,
+            Paginas = fila.Paginas ?? 0,
+            Completo = fila.Completo,
             Fuente = FuenteMarkdown.BaseDatos
         };
     }

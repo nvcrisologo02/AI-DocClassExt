@@ -1108,7 +1108,7 @@ ORDER BY d.FechaExpiracionBlob ASC;
 
 ### 7.3 Políticas de Retención
 
-- **Documentos/Blobs**: `FechaExpiracionBlob` fija la fecha de borrado del blob, que ejecuta `BlobCleanupTimerTrigger` por lotes (`BlobRetention__BatchSize`); los días de retención se configuran por app setting y el histórico se ajustó a 2 días con `scripts/migrations/backfill-documentos-fecha-expiracion-blob-2-dias.sql` (AB#100868). El valor vigente por entorno no se ha comprobado en la revisión del 2026-11-22
+- **Documentos/Blobs**: `FechaExpiracionBlob` fija la fecha de borrado del blob, que ejecuta `BlobCleanupTimerTrigger` por lotes (`BlobRetention__BatchSize`); los días de retención se configuran por app setting y el histórico se ajustó a 2 días con `scripts/migrations/backfill-documentos-fecha-expiracion-blob-2-dias.sql` (AB#100868). El lote se acota en código a 1000 documentos, con hasta 10 lotes por ciclo, y los candidatos se proyectan sin cargar la entidad ni sus columnas de markdown (AB#100951)
 - **Auditoria**: 1 año (legal requirement)
 - **DocumentoEjecuciones**: 3 meses (debugging)
 - **ModeloConfigs**: Perpetua (referencia histórica)

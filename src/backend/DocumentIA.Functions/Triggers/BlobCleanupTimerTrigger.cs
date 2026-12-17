@@ -10,6 +10,20 @@ namespace DocumentIA.Functions.Triggers;
 
 public class BlobCleanupTimerTrigger
 {
+    /// <summary>
+    /// Tope del lote, aunque BlobRetention:BatchSize diga mas. La pipeline no sobrescribe settings
+    /// existentes, asi que PRO conserva 5000 y DEV/PRE 2000; el tope vive aqui para no depender
+    /// de ella (AB#100951).
+    /// </summary>
+    public const int MaxBatchSize = 1000;
+
+    /// <summary>
+    /// Lotes como maximo por ciclo: con lotes de 1000, hasta 10.000 blobs por noche.
+    /// </summary>
+    public const int MaxLotesPorCiclo = 10;
+
+    private const int BatchSizePorDefecto = 200;
+
     private readonly ILogger<BlobCleanupTimerTrigger> _logger;
     private readonly IDocumentoRepository _documentoRepository;
     private readonly IBlobStorageService _blobStorageService;
@@ -36,89 +50,104 @@ public class BlobCleanupTimerTrigger
     [Function(nameof(BlobCleanupTimerTrigger))]
     public async Task Run([TimerTrigger("%BlobRetentionCleanupCron%")] TimerInfo? timerInfo)
     {
-        var batchSize = _configuration.GetValue<int?>("BlobRetention:BatchSize") ?? 200;
-        if (batchSize <= 0)
-        {
-            batchSize = 200;
-        }
-
-        var candidatos = (await _documentoRepository.GetDocumentosConBlobExpiradosAsync(batchSize)).ToList();
+        var configurado = _configuration.GetValue<int?>("BlobRetention:BatchSize") ?? BatchSizePorDefecto;
+        var batchSize = Math.Clamp(configurado <= 0 ? BatchSizePorDefecto : configurado, 1, MaxBatchSize);
 
         var procesados = 0;
         var eliminados = 0;
         var noEncontrados = 0;
         var errores = 0;
         long bytesLiberados = 0;
+        var lotes = 0;
+        IReadOnlyList<BlobExpirado> lote;
+        BlobExpirado? ultimoVisto = null;
 
-        foreach (var documento in candidatos)
+        // Se encadenan lotes mientras vengan llenos, cada uno a partir del ultimo documento visto:
+        // las filas que fallan conservan la ruta y, sin el cursor, saldrian otra vez las primeras
+        // en cada lote. Asi cada fila se intenta una vez por ciclo y una fila que falle siempre no
+        // frena el resto; se reintenta en el ciclo siguiente.
+        do
         {
-            procesados++;
-
-            if (string.IsNullOrWhiteSpace(documento.RutaBlobStorage))
+            lote = await _documentoRepository.GetDocumentosConBlobExpiradosAsync(batchSize, ultimoVisto);
+            lotes++;
+            if (lote.Count > 0)
             {
-                continue;
+                ultimoVisto = lote[^1];
             }
 
-            try
+            foreach (var documento in lote)
             {
-                var ruta = documento.RutaBlobStorage;
-                var existe = await _blobStorageService.ExistsAsync(ruta);
+                procesados++;
 
-                if (!existe)
+                try
                 {
-                    documento.RutaBlobStorage = null;
-                    await _documentoRepository.UpdateAsync(documento);
+                    var ruta = documento.RutaBlobStorage;
+                    var existe = await _blobStorageService.ExistsAsync(ruta);
+
+                    if (!existe)
+                    {
+                        await _documentoRepository.LimpiarRutaBlobAsync(documento.Id);
+
+                        await AddAuditoriaAsync(
+                            documento.Id,
+                            "BlobNoEncontrado",
+                            "Warning",
+                            $"Blob no encontrado en almacenamiento. Ruta original: {ruta}");
+
+                        noEncontrados++;
+                        continue;
+                    }
+
+                    var eliminado = await _blobStorageService.DeleteDocumentAsync(ruta);
+                    if (eliminado)
+                    {
+                        await _documentoRepository.LimpiarRutaBlobAsync(documento.Id);
+
+                        await AddAuditoriaAsync(
+                            documento.Id,
+                            "BlobEliminado",
+                            "Info",
+                            $"Blob eliminado correctamente: {ruta}");
+
+                        eliminados++;
+                        bytesLiberados += Math.Max(documento.TamanoBytes, 0);
+                        continue;
+                    }
 
                     await AddAuditoriaAsync(
                         documento.Id,
-                        "BlobNoEncontrado",
-                        "Warning",
-                        $"Blob no encontrado en almacenamiento. Ruta original: {ruta}");
-
-                    noEncontrados++;
-                    continue;
+                        "BlobEliminadoError",
+                        "Error",
+                        $"No se pudo eliminar el blob: {ruta}");
+                    errores++;
                 }
-
-                var eliminado = await _blobStorageService.DeleteDocumentAsync(ruta);
-                if (eliminado)
+                catch (Exception ex)
                 {
-                    documento.RutaBlobStorage = null;
-                    await _documentoRepository.UpdateAsync(documento);
+                    _logger.LogError(ex, "Error limpiando blob para documento {DocumentoId}", documento.Id);
 
                     await AddAuditoriaAsync(
                         documento.Id,
-                        "BlobEliminado",
-                        "Info",
-                        $"Blob eliminado correctamente: {ruta}");
+                        "BlobEliminadoError",
+                        "Error",
+                        $"Excepción durante limpieza de blob: {ex.Message}");
 
-                    eliminados++;
-                    bytesLiberados += Math.Max(documento.TamanoBytes, 0);
-                    continue;
+                    errores++;
                 }
-
-                await AddAuditoriaAsync(
-                    documento.Id,
-                    "BlobEliminadoError",
-                    "Error",
-                    $"No se pudo eliminar el blob: {ruta}");
-                errores++;
             }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error limpiando blob para documento {DocumentoId}", documento.Id);
+        }
+        while (lote.Count == batchSize && lotes < MaxLotesPorCiclo);
 
-                await AddAuditoriaAsync(
-                    documento.Id,
-                    "BlobEliminadoError",
-                    "Error",
-                    $"Excepción durante limpieza de blob: {ex.Message}");
-
-                errores++;
-            }
+        if (lotes == MaxLotesPorCiclo && lote.Count == batchSize)
+        {
+            _logger.LogWarning(
+                "BlobCleanup alcanzo el tope de {MaxLotes} lotes de {Batch}; el resto se recoge en el siguiente ciclo",
+                MaxLotesPorCiclo,
+                batchSize);
         }
 
         _logger.LogInformation(
-            "Ciclo BlobCleanup completado. procesados={Procesados} eliminados={Eliminados} noEncontrados={NoEncontrados} errores={Errores} bytesLiberados={BytesLiberados}",
+            "Ciclo BlobCleanup completado. lotes={Lotes} procesados={Procesados} eliminados={Eliminados} noEncontrados={NoEncontrados} errores={Errores} bytesLiberados={BytesLiberados}",
+            lotes,
             procesados,
             eliminados,
             noEncontrados,
@@ -133,6 +162,7 @@ public class BlobCleanupTimerTrigger
             },
             new Dictionary<string, double>
             {
+                ["lotes"] = lotes,
                 ["blobs_procesados"] = procesados,
                 ["blobs_eliminados"] = eliminados,
                 ["blobs_no_encontrados"] = noEncontrados,

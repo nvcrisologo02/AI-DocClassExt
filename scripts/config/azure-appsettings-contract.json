@@ -33,7 +33,7 @@
         { "name": "DOTNET_GCHeapHardLimitPercent", "kind": "LiteralOrNonSecret", "owner": "pipeline", "allowedValues": ["28"] },
         { "name": "BlobRetentionCleanupCron", "kind": "LiteralOrNonSecret", "owner": "pipeline", "allowedValues": ["0 0 3 * * *"] },
         { "name": "BlobRetention__DefaultDays", "kind": "LiteralOrNonSecret", "owner": "pipeline", "allowedValues": ["2"] },
-        { "name": "BlobRetention__BatchSize", "kind": "LiteralOrNonSecret", "owner": "pipeline", "allowedValues": ["2000", "5000"] }
+        { "name": "BlobRetention__BatchSize", "kind": "LiteralOrNonSecret", "owner": "pipeline", "allowedValues": ["1000", "2000", "5000"] }
       ],
       "forbiddenSettings": [
         { "name": "AzureWebJobsStorage__accountName", "reason": "Conflicts with AzureWebJobsStorage Key Vault reference." },

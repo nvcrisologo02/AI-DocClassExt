@@ -8,12 +8,30 @@ namespace DocumentIA.Data.Repositories;
 /// </summary>
 public sealed record DocumentoDuplicadoMd5(int Id, string SHA256);
 
+/// <summary>
+/// Proyeccion minima de un documento con blob vencido: lo unico que necesita la limpieza
+/// nocturna. Cargar la entidad arrastraba los LOB de markdown y saturaba el S0 (AB#100951).
+/// </summary>
+public sealed record BlobExpirado(int Id, string RutaBlobStorage, long TamanoBytes, DateTime FechaExpiracionBlob);
+
+/// <summary>
+/// Las cuatro columnas de markdown persistido de un documento: lo unico que lee el resolutor de
+/// markdown. Sin la entidad ni su Resultado (AB#100951).
+/// </summary>
+public sealed record MarkdownPersistido(byte[]? Gzip, string? Base64, int? Paginas, bool Completo);
+
 public interface IDocumentoRepository
 {
     Task<DocumentoEntity?> GetByIdAsync(int id);
     Task<DocumentoEntity?> GetByGuidAsync(string guid);
     Task<DocumentoEntity?> GetBySHA256Async(string sha256);
-    Task<DocumentoEntity?> GetByMD5Async(string md5);
+
+    /// <summary>
+    /// Markdown persistido del documento, buscado por SHA256 y, si no se indica o no hay fila,
+    /// por MD5. Una fila encontrada por SHA256 se devuelve aunque no tenga markdown. Null si no
+    /// hay fila o no se indica ninguna clave (AB#100951).
+    /// </summary>
+    Task<MarkdownPersistido?> GetMarkdownPersistidoAsync(string? sha256, string? md5);
 
     /// <summary>
     /// Devuelve Id y SHA256 del documento con ese MD5 sin cargar la entidad ni su Resultado,
@@ -23,7 +41,19 @@ public interface IDocumentoRepository
     Task<DocumentoEntity?> GetByCorrelationIdAsync(string correlationId);
     Task<IEnumerable<DocumentoEntity>> GetAllAsync();
     Task<IEnumerable<DocumentoEntity>> GetByEstadoAsync(string estado);
-    Task<IEnumerable<DocumentoEntity>> GetDocumentosConBlobExpiradosAsync(int top);
+    /// <summary>
+    /// Documentos con blob y fecha de expiracion vencida, por orden de expiracion e Id, proyectados
+    /// sin tracking ni columnas LOB (AB#100951). Con top menor o igual que 0 se usa 200. Con
+    /// despuesDe, solo los posteriores a ese documento en ese orden: el ciclo de limpieza recorre
+    /// asi cada fila una vez, aunque alguna falle y conserve la ruta.
+    /// </summary>
+    Task<IReadOnlyList<BlobExpirado>> GetDocumentosConBlobExpiradosAsync(int top, BlobExpirado? despuesDe = null);
+
+    /// <summary>
+    /// Anula la ruta del blob del documento con un UPDATE dirigido que no toca el resto de la fila.
+    /// Devuelve las filas afectadas: 0 si no existe o ya no tenia ruta (AB#100951).
+    /// </summary>
+    Task<int> LimpiarRutaBlobAsync(int id);
     Task<DocumentoEntity> AddAsync(DocumentoEntity documento);
     Task UpdateAsync(DocumentoEntity documento);
     Task DeleteAsync(int id);

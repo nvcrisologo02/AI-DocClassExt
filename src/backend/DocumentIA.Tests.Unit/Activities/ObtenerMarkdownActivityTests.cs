@@ -166,13 +166,7 @@ public class ObtenerMarkdownActivityTests
 
         var repo = new Mock<IDocumentoRepository>();
         // Hay respaldo en base de datos: es lo que enmascaraba la cancelacion.
-        repo.Setup(r => r.GetBySHA256Async("sha")).ReturnsAsync(new DocumentoEntity
-        {
-            SHA256 = "sha",
-            NormalizacionMarkdownGzip = MarkdownCompression.Compress("# respaldo de bd"),
-            MarkdownPaginas = 1,
-            MarkdownCompleto = false
-        });
+        repo.Setup(r => r.GetMarkdownPersistidoAsync("sha", It.IsAny<string?>())).ReturnsAsync(new MarkdownPersistido(MarkdownCompression.Compress("# respaldo de bd"), null, 1, false));
 
         var actividad = new ObtenerMarkdownActivity(
             new Mock<ILogger<ObtenerMarkdownActivity>>().Object, ResolutorReal(layout, repo), CargadorCon());

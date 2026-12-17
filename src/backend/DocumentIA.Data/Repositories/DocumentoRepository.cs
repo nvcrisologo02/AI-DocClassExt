@@ -36,12 +36,36 @@ public class DocumentoRepository : IDocumentoRepository
             .FirstOrDefaultAsync(d => d.SHA256 == sha256);
     }
 
-    public async Task<DocumentoEntity?> GetByMD5Async(string md5)
+    // AB#100951: el resolutor de markdown traia la entidad con Include(Resultado) para leer cuatro
+    // columnas; en el S0 esas lecturas por MD5 agotaban el CommandTimeout tras la limpieza nocturna.
+    public async Task<MarkdownPersistido?> GetMarkdownPersistidoAsync(string? sha256, string? md5)
     {
-        return await _context.Documentos
-            .Include(d => d.Resultado)
-            .FirstOrDefaultAsync(d => d.MD5 == md5);
+        if (!string.IsNullOrWhiteSpace(sha256))
+        {
+            var porSha = await ProyectarMarkdown(_context.Documentos.Where(d => d.SHA256 == sha256));
+            if (porSha is not null)
+            {
+                return porSha;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(md5))
+        {
+            return await ProyectarMarkdown(_context.Documentos.Where(d => d.MD5 == md5));
+        }
+
+        return null;
     }
+
+    private static Task<MarkdownPersistido?> ProyectarMarkdown(IQueryable<DocumentoEntity> filas)
+        => filas
+            .AsNoTracking()
+            .Select(d => new MarkdownPersistido(
+                d.NormalizacionMarkdownGzip,
+                d.NormalizacionMarkdownCompressed,
+                d.MarkdownPaginas,
+                d.MarkdownCompleto))
+            .FirstOrDefaultAsync();
 
     public async Task<DocumentoDuplicadoMd5?> GetDuplicadoByMD5Async(string md5)
     {
@@ -76,17 +100,44 @@ public class DocumentoRepository : IDocumentoRepository
             .ToListAsync();
     }
 
-    public async Task<IEnumerable<DocumentoEntity>> GetDocumentosConBlobExpiradosAsync(int top)
+    // AB#100951: antes se materializaba la entidad entera (con los LOB de markdown) de hasta 5000
+    // filas; en el S0 de PRO eran 329 s de E/S que dejaban la cache fria para el resto de consultas.
+    public async Task<IReadOnlyList<BlobExpirado>> GetDocumentosConBlobExpiradosAsync(int top, BlobExpirado? despuesDe = null)
     {
         var batchSize = top <= 0 ? 200 : top;
         var nowUtc = DateTime.UtcNow;
 
-        return await _context.Documentos
+        var consulta = _context.Documentos
+            .AsNoTracking()
             .Where(d => d.RutaBlobStorage != null && d.RutaBlobStorage != string.Empty)
-            .Where(d => d.FechaExpiracionBlob.HasValue && d.FechaExpiracionBlob.Value <= nowUtc)
+            .Where(d => d.FechaExpiracionBlob.HasValue && d.FechaExpiracionBlob.Value <= nowUtc);
+
+        if (despuesDe is not null)
+        {
+            var fecha = despuesDe.FechaExpiracionBlob;
+            var id = despuesDe.Id;
+            consulta = consulta.Where(d =>
+                d.FechaExpiracionBlob!.Value > fecha
+                || (d.FechaExpiracionBlob!.Value == fecha && d.Id > id));
+        }
+
+        return await consulta
             .OrderBy(d => d.FechaExpiracionBlob)
+            .ThenBy(d => d.Id)
             .Take(batchSize)
+            .Select(d => new BlobExpirado(d.Id, d.RutaBlobStorage!, d.TamanoBytes, d.FechaExpiracionBlob!.Value))
             .ToListAsync();
+    }
+
+    public async Task<int> LimpiarRutaBlobAsync(int id)
+    {
+        var ahora = DateTime.UtcNow;
+
+        return await _context.Documentos
+            .Where(d => d.Id == id && d.RutaBlobStorage != null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(d => d.RutaBlobStorage, (string?)null)
+                .SetProperty(d => d.FechaActualizacion, ahora));
     }
 
     public async Task<DocumentoEntity> AddAsync(DocumentoEntity documento)
