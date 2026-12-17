@@ -47,7 +47,7 @@ $asignaciones = @(
     @{ env = 'pre';  oid = $scPre; rol = 'Storage Blob Data Contributor'; scope = (Scope-Storage $subPre 'SRBRGPREDOCSAI' 'srbstgpredocai');  motivo = 'SC PRE escribe el artefacto en PRE (destino)' },
     # PRO: copia PRE -> PRO y borrado de secretos heredados de Key Vault.
     @{ env = 'prod'; oid = $scPro; rol = 'Storage Blob Data Reader';      scope = (Scope-Storage $subPre 'SRBRGPREDOCSAI' 'srbstgpredocai');  motivo = 'SC PRO lee el artefacto en PRE (origen de la copia PRE->PRO)' },
-    @{ env = 'prod'; oid = $scPro; rol = 'Storage Blob Data Contributor'; scope = (Scope-Storage $subPro 'SRBRGDOCSAIPROD' 'srbstgprodocai'); motivo = 'SC PRO escribe el artefacto en PRO (destino)' },
+    @{ env = 'prod'; oid = $scPro; rol = 'Storage Blob Data Contributor'; scope = (Scope-Storage $subPro 'SRBRGDOCSAIPROD' 'srbstgproapppdocai'); motivo = 'SC PRO escribe el artefacto en PRO (destino: la cuenta que lee la aplicacion, AB#101778)' },
     @{ env = 'prod'; oid = $scPro; rol = 'Key Vault Secrets Officer';     scope = (Scope-KeyVault $subPro 'SRBRGDOCSAIPROD' 'srbkvprodocai'); motivo = 'SC PRO borra los secretos heredados (remove-legacy-keyvault-secrets.ps1); hoy solo Secrets User' }
 )
 

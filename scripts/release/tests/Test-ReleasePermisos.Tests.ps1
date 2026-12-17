@@ -86,6 +86,12 @@ Describe 'Test-ReleasePermisos' {
         Should -Invoke Invoke-ReleaseAz -ParameterFilter { ($Arguments -join ' ') -match 'srbstgpredocai' }
     }
 
+    It 'en prod comprueba el destino de la copia en srbstgproapppdocai y no en srbstgprodocai' {
+        $null = & $script:permisos -Environment prod -SqlServer srbsqlprodocai 6>&1
+        Should -Invoke Invoke-ReleaseAz -ParameterFilter { ($Arguments -join ' ') -match 'blob list --account-name srbstgproapppdocai ' }
+        Should -Invoke Invoke-ReleaseAz -Times 0 -Exactly -ParameterFilter { ($Arguments -join ' ') -match 'srbstgprodocai' }
+    }
+
     It 'con todas las lecturas correctas termina con exit 0' {
         $null = & $script:permisos -Environment pre -SqlServer srbsqlpredocai 6>&1
         $LASTEXITCODE | Should -Be 0

@@ -68,7 +68,8 @@ $tabla = @{
     }
     prod = @{
         rg = 'SRBRGDOCSAIPROD'; kv = 'srbkvprodocai'; taskhub = 'srbstgproapppdocai'
-        stg = 'srbstgprodocai'; origen = 'srbstgpredocai'
+        # En PRO los documentos y el artefacto de embeddings estan en la cuenta del task hub (AB#101778).
+        stg = 'srbstgproapppdocai'; origen = 'srbstgpredocai'
         func = 'srbappprodocai'; admin = 'srbwebadminprodocai'; resolver = 'srbwebpluginassetresolver'
     }
 }

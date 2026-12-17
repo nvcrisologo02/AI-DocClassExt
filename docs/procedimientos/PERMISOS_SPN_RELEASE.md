@@ -31,7 +31,7 @@ Valores de `pipelines/templates/variables/entorno.yml` y de `docs/infraestructur
 | Resource group | `SRBRGDEVDOCSAI` | `SRBRGPREDOCSAI` | `SRBRGDOCSAIPROD` |
 | Key Vault | `srbkvdevdocai` | `srbkvpredocai` | `srbkvprodocai` |
 | Storage del task hub (Durable) | `srbstgdevappdocai` | `srbstgpreappdocai` | `srbstgproapppdocai` (tres «p») |
-| Storage de documentos (embeddings, contenedor `documentai`) | `srbstgdevdocai` | `srbstgpredocai` | `srbstgprodocai` |
+| Storage de documentos (embeddings, contenedor `documentai`) | `srbstgdevdocai` | `srbstgpredocai` | `srbstgproapppdocai` (en PRO la aplicación lee de la cuenta del task hub, no de `srbstgprodocai`; AB#101778) |
 | Function App | `srbappdevdocai` | `srbapppredocai` | `srbappprodocai` |
 | Admin | `srbwebadmindevdocai` | `srbwebadminpredocai` | `srbwebadminprodocai` |
 | AssetResolver | `srbwebpluginassetresolverdev` | `srbwebpluginassetresolverpre` | `srbwebpluginassetresolver` |
@@ -82,7 +82,8 @@ appId `96ab6d96-57a6-425b-a668-7666ac96b5c5`, object id `4c989e87-cddd-4fea-8ac7
 | Key Vault Secrets User | `srbkvprodocai` | existente (no puede borrar secretos) |
 | Key Vault Secrets Officer | `srbkvprodocai` | asignado el 2026-11-27 (conserva además Secrets User) |
 | Storage Blob Data Reader | `srbstgpredocai` (suscripción de PRE; origen de la copia PRE → PRO) | asignado el 2026-11-27 |
-| Storage Blob Data Contributor | `srbstgprodocai` | asignado el 2026-11-27 |
+| Storage Blob Data Contributor | `srbstgprodocai` | asignado el 2026-11-27; la aplicación no lee de esta cuenta y la copia ya no la usa (AB#101778) |
+| Storage Blob Data Contributor | `srbstgproapppdocai` (destino real de la copia del artefacto de embeddings) | asignado el 2026-12-17 (AB#101778) y comprobado con `az role assignment list` |
 
 Sin roles en DEV ni PRE (salvo la lectura de blobs de PRE indicada).
 
@@ -119,7 +120,7 @@ La stage `Guard` ejecuta `scripts/release/Test-ReleasePermisos.ps1` (lo invoca `
 | Comprobación | Operación | Rol que cubre | dev | pre | prod |
 |---|---|---|---|---|---|
 | Key Vault del entorno | `az keyvault secret list` | Key Vault Secrets Officer | `srbkvdevdocai` | `srbkvpredocai` | `srbkvprodocai` |
-| Storage de documentos de destino | `az storage blob list` (contenedor `documentai`, `--auth-mode login`, un resultado) | Storage Blob Data Reader/Contributor | `srbstgdevdocai` | `srbstgpredocai` | `srbstgprodocai` |
+| Storage de documentos de destino | `az storage blob list` (contenedor `documentai`, `--auth-mode login`, un resultado) | Storage Blob Data Reader/Contributor | `srbstgdevdocai` | `srbstgpredocai` | `srbstgproapppdocai` |
 | Storage de documentos de origen de la copia | `az storage blob list` (ídem) | Storage Blob Data Reader | no aplica | `srbstgdevdocai` | `srbstgpredocai` |
 | Storage del task hub | `az storage account keys list` | Contributor (`listKeys`) o Storage Table Data Reader | `srbstgdevappdocai` | `srbstgpreappdocai` | `srbstgproapppdocai` |
 | Function App: claves de función | `az functionapp keys list` (solo la longitud de `masterKey`) | lectura de claves de función | `srbappdevdocai` | `srbapppredocai` | `srbappprodocai` |
