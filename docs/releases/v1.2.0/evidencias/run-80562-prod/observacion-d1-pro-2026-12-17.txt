@@ -1,0 +1,109 @@
+Observación D+1 de PRO tras el run 80562 (v1.2.0) — paso 4.0.6
+Hecha el 2026-12-17 entre las 13:20 y las 13:45 UTC. Solo lectura. Fin del run: 2026-12-16 21:04 UTC.
+Sin elevación (PIM): las KQL del Anexo D sobre srbappiprodocai y el app setting de 4.14 NO se han podido leer
+(AuthorizationFailed en microsoft.insights/components/read). Lo que sigue sale de la BD de PRO (query-sql.ps1,
+token de Entra) y de Azure Monitor de las cuentas de IA (roles permanentes).
+
+=== Ejecuciones por hora UTC (DocumentoEjecuciones, desde 2026-12-16 12:00Z)
+horaUTC        total  ok  ERROR otros reutilizadas durMs
+2026-12-16T12      3   3      0     0            1   8988
+2026-12-16T13      5   5      0     0            2   5085
+2026-12-16T14      5   4      1     0            3   2057
+2026-12-16T15      2   2      0     0            0   7711
+2026-12-16T16      1   1      0     0            0  14338
+2026-12-16T17      2   2      0     0            0  20106
+2026-12-16T21      6   5      0     1            0  15805   (smoke del run 80562)
+2026-12-17T10      8   7      0     1            1  10585
+2026-12-17T11      5   5      0     0            0  20864
+2026-12-17T12    209 208      0     1           22  40544
+2026-12-17T13    146 146      0     0           20  32110   (hora en curso al consultar)
+
+=== Después de las 21:04Z del 16/12, por estado y modelo de clasificación
+OK                            expectedtype-input  352  (dur. media 37,2 s)
+OK                            gpt-5.6-luna         14  (confianza media 0,96)
+BAJA_CONFIANZA_CLASIFICACION  gpt-5.6-luna          1  (confianza 0,25)
+VALIDACION_CON_ERRORES        expectedtype-input    1
+ERROR                                               0
+Referencia 10/12-16/12 antes del run: 2.674 OK expectedtype-input (65,1 s), 97 OK gpt-4o-mini, 20 EXTRACCION_INCOMPLETA,
+8 VALIDACION_CON_ERRORES, 1 ERROR.
+
+=== Azure Monitor, AzureOpenAIRequests por deployment y código (2026-12-16T21:00Z a 2026-12-17T13:30Z)
+srbaisrv-westeurope           gpt-4.1-892749                 200  477
+srbaisrv-westeurope           text-embedding-3-large-010650  200  160
+upe48-mm2avmdm-swedencentral  gpt-4.1-715420                 200  480
+upe48-mm2avmdm-swedencentral  gpt-5.6-luna                   200  345
+upe48-mm2avmdm-swedencentral  gpt-5.6-luna                   429    4   (11:00Z-12:00Z)
+upe48-mm2avmdm-swedencentral  gpt-4.1-715420                 429    1   (13:00Z)
+upe48-mm2avmdm-swedencentral  text-embedding-3-large-030358  200  160
+srbdiprodocai                 TotalCalls 225, SuccessfulCalls 225, sin errores de cliente ni de servidor
+
+=== HALLAZGO: el clasificador por embeddings no carga el artefacto en PRO
+ModeloConfigs 'clasificador.embeddings' de PRO: Modo hibrido, UmbralConfianza 0,6, artefacto
+documentai/modelos/clasificador-embeddings/v5/clasificador-embeddings-v5.json.
+Bloque Embeddings del contrato en las ejecuciones no reutilizadas desde 2026-12-16 19:00Z:
+  DerivarGpt · motivo error · Error artefacto_no_disponible · VersionModelo null   18  (21:00Z del 16/12 a 12:01Z del 17/12)
+  sin bloque (expectedtype y otras)                                               324
+Ninguna con VersionModelo v5 ni con decisión Contesta: todas las clasificaciones las decide gpt-5.6-luna.
+Referencia PRE desde el 02/12: Contesta/umbral 134, DerivarGpt confianza_baja 168, sin_tipologia 70, cobertura 7,
+expected_type 5, todas con v5.
+
+Contenedores (az storage container list, --auth-mode login):
+  srbstgprodocai      documentai errors processed raw temp
+  srbstgproapppdocai  azure-webjobs-hosts azure-webjobs-secrets documentai documentiahub-applease
+                      documentiahub-largemessages documents documents-clasif scm-releases
+  srbstgpredocai      documentai documents documents-clasif
+El artefacto v5 está en srbstgprodocai/documentai (16.341.704 bytes, MD5 gsdRp0xA0mb3yYbOZYdNVQ==, igual que el de PRE,
+subido el 2026-12-10 20:26Z). En srbstgproapppdocai/documentai no hay nada bajo modelos/.
+El cargador (ModeloEmbeddingsLoader) lee de la cuenta de AzureStorageConnectionString, la misma de documents y
+documents-clasif. Inferencia, no verificada contra el app setting ni el secreto: en PRO esa cuenta es
+srbstgproapppdocai, donde el artefacto no está.
+
+=== SEGUNDA PARTE, con elevación (PIM) del usuario, 2026-12-17, hacia las 13:50-14:00 UTC
+App Insights srbappiprodocai por POST api.applicationinsights.io/v1/apps/<AppId>/query. Hora observada: 12:00-13:00Z.
+
+--- Hosts de IA por target (12:00-13:00Z): solo hosts de PRO, 0 no OK
+srbaisrv-westeurope.services.ai.azure.com             200  598 | 202  57
+srbdiprodocai.cognitiveservices.azure.com             200   14 | 202   2
+upe48-mm2avmdm-swedencentral.openai.azure.com         200  101
+upe48-mm2avmdm-swedencentral.services.ai.azure.com    200  621 | 202  47
+
+--- Circuito CU desde 2026-12-16T21:00Z: 0 CU.CircuitOpen, 0 CU.CircuitFailover, 0 CU.CircuitRejected
+12:00Z  CU.RetryFailover 3, CU.TransientError 2, CU.HardTimeout 1
+13:00Z  CU.RetryFailover 7, CU.TransientError 2, CU.HardTimeout 6
+
+--- DocumentProcessed por hora: 16/12 21:00Z 6 · 17/12 10:00Z 7 · 11:00Z 5 · 12:00Z 187 · 13:00Z 255
+
+--- Requests por hora (horas con más de 200 o con fallos)
+2026-12-16T21  167 total   2 fallos (1,2%)
+2026-12-17T12  6328 total 26 fallos (0,41%)
+2026-12-17T13  8018 total  0 fallos
+Los 26 fallos de las 12:00Z son todos de ObtenerUltimaEjecucionDuplicadoActivity (150 llamadas, 17,33%), por
+SqlException "Execution Timeout Expired" (30 s), entre las 12:10Z y las 12:40Z; 0 desde las 12:40Z. El resto de
+funciones, 0 fallos. En BD, 0 ejecuciones en ERROR. La misma actividad ya fallaba por timeout antes de la release:
+03/12 3 de 4, 05/12 3 de 158, 09/12 4 de 10, 10/12 1 de 7, 11/12 1 de 7, 14/12 1 de 472, 15/12 1 de 196, 16/12 2 de 10.
+
+--- 4.14
+DOTNET_GCHeapHardLimitPercent = 28 en srbappprodocai (68 app settings; GDC__BypassSslValidation = false).
+Private Bytes desde 2026-12-17T10:00Z: instancia 50473108… máx. 1.586 MiB (p95 820) en la franja 11:50Z-12:00Z, en el
+proceso sin ProcessId en customDimensions; el pid 82 llegó a 845 MiB. Después de las 12:00Z ningún proceso pasa de
+958 MiB. Resto de instancias, 298-412 MiB. El pico de 1.586 MiB supera el umbral orientativo de ~1,4 GiB (1.434 MiB).
+
+--- Artefacto de embeddings: causa confirmada
+Secreto AzureStorageConnectionString del Key Vault srbkvprodocai: AccountName = srbstgproapppdocai (solo se ha leído
+el nombre de la cuenta). Traza en PRO, 12 veces entre 2026-12-16 20:59Z y 2026-12-17 12:00Z:
+"El artefacto de embeddings documentai/modelos/clasificador-embeddings/v5/clasificador-embeddings-v5.json no existe
+en el storage. Se mantiene la copia en memoria si existe."
+
+--- Otras excepciones desde 2026-12-16T21:04Z
+1 ClientResultException "Reintentos agotados ... gpt-5.6-luna (status=429)" a las 11:59Z; 3 TimeoutException
+"Timed out waiting for the function start call" a las 21:06Z del 16/12 (arranque tras el despliegue);
+2 RequestFailedException InternalServerError; 4 TaskCanceledException.
+
+=== CORRECCIÓN, 2026-12-17 14:01 UTC (con sí del usuario)
+Copia de los dos blobs de srbstgprodocai/documentai a srbstgproapppdocai/documentai, descarga con --auth-mode login y
+subida con --auth-mode key (la cuenta del usuario solo tiene lectura de datos en el destino):
+modelos/clasificador-embeddings/v5/clasificador-embeddings-v5.json  16.341.704 bytes  MD5 gsdRp0xA0mb3yYbOZYdNVQ==  14:01:47Z
+modelos/clasificador-embeddings/v5/paridad-v5.json                     704.962 bytes  MD5 k8+1/sR9smiCEJby2e9lYg==  14:01:55Z
+Tamaño y MD5 iguales a los del origen y a los de PRE. A las 14:02Z no había aún ninguna clasificación nueva en PRO
+(ni traza de carga ni evento Classification.Embeddings): la carga con v5 queda por comprobar en la siguiente
+clasificación sin tipología esperada.

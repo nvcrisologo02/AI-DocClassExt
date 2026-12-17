@@ -32,7 +32,7 @@ Verificado con `az resource list` sobre cada RG (todos los recursos en **West Eu
 | **Key Vault** | `srbkvdevdocai` | `srbkvpredocai` | `srbkvprodocai` |
 | **SQL Server** | `srbsqldevdocai` | `srbsqlpredocai` | `srbsqlprodocai` |
 | **SQL Databases** | `DocumentIA` | `DocumentIA` | `DocumentIA` |
-| **Storage (documentos)** | `srbstgdevdocai` | `srbstgpredocai` | `srbstgprodocai` |
+| **Storage (documentos)** | `srbstgdevdocai` | `srbstgpredocai` | `srbstgprodocai` (la aplicación de PRO no lo usa: `AzureStorageConnectionString` apunta a `srbstgproapppdocai`, donde están `documents`, `documents-clasif` y `documentai`; verificado el 2026-12-17) |
 | **Storage (Durable hub)** | `srbstgdevappdocai` | `srbstgpreappdocai` | `srbstgproapppdocai` |
 | **Application Insights** | `srbappidevdocai` | `srbappipredocai` | `srbappiprodocai` |
 | **Log Analytics Workspace** | `srblawdevdocai` | `srblawpredocai` | `srblawprodocai` |
@@ -179,7 +179,7 @@ Cada resource group replica la misma topología. Sustituye `{app}`, `{kv}`, `{sq
 │   ├── Connection: SqlConnectionString (from KeyVault)
 │   └── Schema: DocumentIADbContext (14 entidades), migraciones EF por el pipeline `azure-pipelines-migrations.yml` (script idempotente aplicado desde el pool privado)
 ├── Azure Storage (Blob + Table + Queue)
-│   ├── Documentos: {stg}          (dev: srbstgdevdocai · pre: srbstgpredocai · pro: srbstgprodocai)
+│   ├── Documentos: {stg}          (dev: srbstgdevdocai · pre: srbstgpredocai · pro: srbstgprodocai, que la aplicación no usa: en PRO los documentos están en srbstgproapppdocai)
 │   ├── Durable hub: {stgapp}      (dev: srbstgdevappdocai · pre: srbstgpreappdocai · pro: srbstgproapppdocai)
 │   ├── Connection: AzureWebJobsStorage + AzureStorageConnectionString (from KeyVault)
 │   └── Purpose: Durable Functions hub, document storage, audit logs
