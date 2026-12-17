@@ -16,8 +16,8 @@ Aviso del 07: el blob de la version (`modelos/clasificador-embeddings/<vN>/clasi
 
 Orden: 01 y despues 02. Ambos hacen backup `ModeloConfigs__bak_<fecha>` y son idempotentes.
 
-Para una version nueva del artefacto: se sube primero al blob (`modelos/clasificador-embeddings/vN/`) y despues se ejecuta el script de esa version (03 para v2, 04 para v3, 05 para v4); la app lo recoge en <= 5 min y las versiones anteriores se conservan en el blob (rollback: ejecutar el script de la version anterior). Si el script se ejecuta antes de subir el blob, el loader conserva el ultimo modelo bueno y cachea el fallo 5 min.
-El flujo completo de un corte nuevo (parametros, numeracion del script `0<V+1>` para la version `v<V>`, comandos, comprobaciones y cierre) esta en `eval/clasificador-embeddings/RUNBOOK_CORTES.md` de DocumentIA.Batch (AB#101421).
+Para una version nueva del artefacto: se sube primero al blob (`modelos/clasificador-embeddings/vN/`) y despues se ejecuta el script de esa version (03 para v2, 04 para v3, 05 para v4, 06 para v5; desde v6, el 07 con `@Version` y el modo vigente, AB#101773); la app lo recoge en <= 5 min y las versiones anteriores se conservan en el blob (rollback: ejecutar el script de la version anterior). Si el script se ejecuta antes de subir el blob, el loader conserva el ultimo modelo bueno y cachea el fallo 5 min.
+El flujo completo de un corte nuevo (parametros, publicacion con el 07 desde v6, comandos, comprobaciones y cierre) esta en `eval/clasificador-embeddings/RUNBOOK_CORTES.md` de DocumentIA.Batch (AB#101421).
 
 En PRE y PRO el 01 (con `@Modo='off'`) va **antes de desplegar el codigo** que incluye el
 paso 3.0 del orquestador (develop 2aa9f02). El orquestador llama a la activity en todas las
