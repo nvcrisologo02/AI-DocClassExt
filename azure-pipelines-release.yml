@@ -311,8 +311,13 @@ stages:
       displayName: Aprobacion 2 de 3
       timeoutInMinutes: 10080
       inputs:
-        notifyUsers: '$(aprobador2)'
-        approvers: '$(aprobador2)'
+        # En dev los cuatro pasos se piden a aprobador1 (ensayos sin terceros; spec 2026-12-18).
+        ${{ if eq(parameters.targetEnvironment, 'dev') }}:
+          notifyUsers: '$(aprobador1)'
+          approvers: '$(aprobador1)'
+        ${{ else }}:
+          notifyUsers: '$(aprobador2)'
+          approvers: '$(aprobador2)'
         allowApproversToApproveTheirOwnRuns: true
         onTimeout: reject
         instructions: |
@@ -335,8 +340,13 @@ stages:
       displayName: Aprobacion 3 de 3
       timeoutInMinutes: 10080
       inputs:
-        notifyUsers: '$(aprobador3)'
-        approvers: '$(aprobador3)'
+        # En dev los cuatro pasos se piden a aprobador1 (ensayos sin terceros; spec 2026-12-18).
+        ${{ if eq(parameters.targetEnvironment, 'dev') }}:
+          notifyUsers: '$(aprobador1)'
+          approvers: '$(aprobador1)'
+        ${{ else }}:
+          notifyUsers: '$(aprobador3)'
+          approvers: '$(aprobador3)'
         allowApproversToApproveTheirOwnRuns: true
         onTimeout: reject
         instructions: |
@@ -373,8 +383,13 @@ stages:
       displayName: Ejecutar release
       timeoutInMinutes: 10080
       inputs:
-        notifyUsers: '$(ejecutor)'
-        approvers: '$(ejecutor)'
+        # En dev los cuatro pasos se piden a aprobador1 (ensayos sin terceros; spec 2026-12-18).
+        ${{ if eq(parameters.targetEnvironment, 'dev') }}:
+          notifyUsers: '$(aprobador1)'
+          approvers: '$(aprobador1)'
+        ${{ else }}:
+          notifyUsers: '$(ejecutor)'
+          approvers: '$(ejecutor)'
         allowApproversToApproveTheirOwnRuns: true
         onTimeout: reject
         instructions: |
@@ -1030,8 +1045,9 @@ stages:
         stage: VerificacionSmoke
 
 # ------------------------------------------------------------------------------------------------
-# 11. Fin: solo con todo en verde. Rehabilita la ingesta, registra el cierre de la version y
-#     publica release-<env>-<build> con resumen.md y las evidencias.
+# 11. Fin: solo con todo en verde. Rehabilita la ingesta, registra el cierre de la version, borra
+#     los respaldos antiguos de BD (AB#101781; si falla, el run queda con avisos) y publica
+#     release-<env>-<build> con resumen.md y las evidencias.
 # ------------------------------------------------------------------------------------------------
 - stage: Fin
   displayName: Fin
@@ -1096,6 +1112,26 @@ stages:
           Import-Module (Resolve-Path ./scripts/release/ReleaseRegistro.psm1).Path
           Register-ReleaseCierre -Server '$(SQL_SERVER_NAME)' -Database '$(sqlDatabaseName)' -Version '$(releaseTag)' -BuildId '$(Build.BuildId)'
           Write-Host "Cierre de la version $(releaseTag) registrado."
+    # Respaldos de BD de releases anteriores (<Tabla>__rel_<n>, __bak_configseed_build<n> y __bak_<fecha>)
+    # con mas de 7 dias. Nunca los del run en curso. continueOnError: un fallo aqui no deja la release
+    # en rojo; timeoutInMinutes propio para que tampoco agote el tiempo del job. respaldos-borrados.json
+    # va a evidencias-Fin y entra en el artefacto release-<env>-<build>; resumen.md no lo menciona: un
+    # fallo del borrado se ve en el run (aviso) y en ese JSON.
+    - task: AzureCLI@2
+      displayName: Remove-ReleaseRespaldosAntiguos.ps1
+      continueOnError: true
+      timeoutInMinutes: 5
+      inputs:
+        azureSubscription: '$(AZURE_SERVICE_CONNECTION)'
+        scriptType: 'pscore'
+        scriptLocation: 'inlineScript'
+        inlineScript: |
+          pwsh -NoProfile -File ./scripts/release/Remove-ReleaseRespaldosAntiguos.ps1 `
+            -Server '$(SQL_SERVER_NAME)' `
+            -Database '$(sqlDatabaseName)' `
+            -BuildId '$(Build.BuildId)' `
+            -OutDir '$(Pipeline.Workspace)/evidencias-Fin'
+          if ($LASTEXITCODE -ne 0) { throw "Remove-ReleaseRespaldosAntiguos.ps1 termino con codigo $LASTEXITCODE" }
     - download: current
       artifact: evidencias-Foto
     - download: current
