@@ -311,8 +311,13 @@ stages:
       displayName: Aprobacion 2 de 3
       timeoutInMinutes: 10080
       inputs:
-        notifyUsers: '$(aprobador2)'
-        approvers: '$(aprobador2)'
+        # En dev los cuatro pasos se piden a aprobador1 (ensayos sin terceros; spec 2026-12-18).
+        ${{ if eq(parameters.targetEnvironment, 'dev') }}:
+          notifyUsers: '$(aprobador1)'
+          approvers: '$(aprobador1)'
+        ${{ else }}:
+          notifyUsers: '$(aprobador2)'
+          approvers: '$(aprobador2)'
         allowApproversToApproveTheirOwnRuns: true
         onTimeout: reject
         instructions: |
@@ -335,8 +340,13 @@ stages:
       displayName: Aprobacion 3 de 3
       timeoutInMinutes: 10080
       inputs:
-        notifyUsers: '$(aprobador3)'
-        approvers: '$(aprobador3)'
+        # En dev los cuatro pasos se piden a aprobador1 (ensayos sin terceros; spec 2026-12-18).
+        ${{ if eq(parameters.targetEnvironment, 'dev') }}:
+          notifyUsers: '$(aprobador1)'
+          approvers: '$(aprobador1)'
+        ${{ else }}:
+          notifyUsers: '$(aprobador3)'
+          approvers: '$(aprobador3)'
         allowApproversToApproveTheirOwnRuns: true
         onTimeout: reject
         instructions: |
@@ -373,8 +383,13 @@ stages:
       displayName: Ejecutar release
       timeoutInMinutes: 10080
       inputs:
-        notifyUsers: '$(ejecutor)'
-        approvers: '$(ejecutor)'
+        # En dev los cuatro pasos se piden a aprobador1 (ensayos sin terceros; spec 2026-12-18).
+        ${{ if eq(parameters.targetEnvironment, 'dev') }}:
+          notifyUsers: '$(aprobador1)'
+          approvers: '$(aprobador1)'
+        ${{ else }}:
+          notifyUsers: '$(ejecutor)'
+          approvers: '$(ejecutor)'
         allowApproversToApproveTheirOwnRuns: true
         onTimeout: reject
         instructions: |
