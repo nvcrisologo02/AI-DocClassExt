@@ -428,8 +428,8 @@ flowchart TB
     subgraph RG["SRBRGDOCSAIPROD — West Europe"]
         SQL_PROD["srbsqlprodocai<br/>Azure SQL Database DocumentIA"]
         FUNCAPP["srbappprodocai<br/>Function App<br/>.NET 10 Isolated<br/>Consumption Plan Linux"]
-        STG_HUB["srbstgproapppdocai<br/>Storage (Durable hub)"]
-        STG_DOCS["srbstgprodocai<br/>Storage (documentos)"]
+        STG_HUB["srbstgproapppdocai<br/>Storage (Durable hub y documentos)"]
+        STG_DOCS["srbstgprodocai<br/>Storage (la aplicación no lo usa)"]
         KV["srbkvprodocai<br/>Key Vault"]
         APPINS["srbappiprodocai<br/>Application Insights"]
         LAW["srblawprodocai<br/>Log Analytics Workspace"]
@@ -446,7 +446,6 @@ flowchart TB
     end
 
     FUNCAPP --> STG_HUB
-    FUNCAPP --> STG_DOCS
     FUNCAPP -.->|"KV refs +<br/>Managed Identity"| KV
     FUNCAPP -->|"Telemetria"| APPINS
     APPINS --> LAW
@@ -535,7 +534,7 @@ flowchart TB
 |---------|-----------|
 | **Compute** | Azure Functions Consumption Plan: escala automatica de 0 a N instancias segun carga. Sin gestion de servidores. |
 | **Concurrencia** | Durable Functions gestiona multiples orquestaciones en paralelo. Cada instancia es independiente. |
-| **Storage** | Azure Blob Storage: escalado nativo sin limites practicos. Durable task hub en Storage separado (`srbstgproapppdocai`). |
+| **Storage** | Azure Blob Storage: escalado nativo sin limites practicos. Durable task hub en Storage separado en DEV y PRE; en PRO la cuenta del task hub (`srbstgproapppdocai`) guarda también los documentos. |
 | **Base de datos** | Azure SQL Database `DocumentIA` en `srbsql{env}docai`, una por entorno; PRO con límite de 20 GB desde el 2026-08-31. El plan de almacenamiento y sus índices están en [OPTIMIZACION_ALMACENAMIENTO_BD_PRO.md](especificaciones/OPTIMIZACION_ALMACENAMIENTO_BD_PRO.md) y en [DATA_MODELS_ER_DIAGRAM.md](especificaciones/DATA_MODELS_ER_DIAGRAM.md). |
 | **AI Services** | Azure AI tiene rate limits por región. En PRO, CU y OpenAI primarios en Sweden Central y CU secundario, DI y el resto en West Europe; DEV y PRE tienen sus recursos de IA en West Europe. Cuota del deployment por entorno (gpt-5.6-luna en DEV: 150K TPM). |
 

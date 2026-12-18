@@ -29,8 +29,8 @@ El foco es revisar plataforma Azure y cadena de despliegue en Azure DevOps.
 | # | Recurso | Nombre | Región | Estado esperado | OK |
 |---|---------|--------|--------|-----------------|----|
 | 3.1 | Resource Group | `SRBRGDOCSAIPROD` | West Europe | Existente | ☐ |
-| 3.2 | Storage Account (Durable hub) | `srbstgproapppdocai` | West Europe | Existente | ☐ |
-| 3.3 | Storage Account (documentos) | `srbstgprodocai` | West Europe | Existente | ☐ |
+| 3.2 | Storage Account (Durable hub y documentos de la aplicación: `documents`, `documents-clasif`, `documentai`) | `srbstgproapppdocai` | West Europe | Existente | ☐ |
+| 3.3 | Storage Account (la aplicación de PRO no lo usa; verificado el 2026-12-17) | `srbstgprodocai` | West Europe | Existente | ☐ |
 | 3.4 | Function App | `srbappprodocai` | West Europe | Existente (**.NET 10 Isolated**) | ☐ |
 | 3.5 | Document Intelligence | `srbdiprodocai` | West Europe | Existente | ☐ |
 | 3.6 | Azure OpenAI + Content Understanding | `upe48-mm2avmdm` (PRO; cuenta secundaria de CU `srbaisrv-westeurope`) | Sweden Central | Verificar deployment `gpt-4o-mini` (modelo gpt-4.1-mini) activo en PRE y PRO; en DEV el generativo es `gpt-5.6-luna` desde el 2026-11-20 (ADR-004) | ☐ |
@@ -68,7 +68,7 @@ El foco es revisar plataforma Azure y cadena de despliegue en Azure DevOps.
 | 4.0 | **Pre-asignar RBAC de Key Vault a las MI (Function App + Admin + AssetResolver)** | `pwsh ./scripts/configuration/assign-keyvault-rbac.ps1 -TargetEnvironment <env>` (rol elevado/PIM) | ☐ |
 | 4.1 | Activar System Managed Identity en `srbappprodocai` | Lo hace 4.0; o Portal → Function App → Identity → System assigned: **On** | ☐ |
 | 4.2 | KV `srbkvprodocai`: rol `Key Vault Secrets User` a la MI de Function App, Admin y AssetResolver | Lo hace 4.0; o Portal → KV → Access control (IAM) | ☐ |
-| 4.3 | Storage `srbstgprodocai`: rol `Storage Blob Data Contributor` a la MI | Portal → Storage → IAM | ☐ |
+| 4.3 | Storage `srbstgprodocai`: rol `Storage Blob Data Contributor` a la MI (la aplicación de PRO no lee de esta cuenta; sus documentos están en `srbstgproapppdocai`, fila 4.4) | Portal → Storage → IAM | ☐ |
 | 4.4 | Storage `srbstgproapppdocai`: roles `Blob Data Owner` + `Queue Data Contributor` + `Table Data Contributor` a la MI | Portal → Storage → IAM | ☐ |
 | 4.5 | Azure SQL (cuando esté listo): `CREATE USER [srbappprodocai] FROM EXTERNAL PROVIDER` + `db_datareader` / `db_datawriter` | SSMS / sqlcmd en Azure SQL | ☐ |
 | 4.6 | Document Intelligence: `Cognitive Services User` a la MI | Obligatorio en los tres entornos: el acceso es por alias e identidad desde la release v1.0.0 (2026-10-08). Portal → DI → IAM | ☐ |
