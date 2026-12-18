@@ -445,7 +445,44 @@ function ConvertTo-ReleaseValorVso {
     return $Valor.Replace('%', '%AZP25').Replace("`r", '%0D').Replace("`n", '%0A').Replace(';', '%3B').Replace(']', '%5D')
 }
 
-Export-ModuleMember -Function ConvertTo-ReleaseValorVso, ConvertTo-ReleaseArgumentList, Get-ReleaseContentHash, New-EmbeddingsSql,
+function Select-ReleaseRespaldoAntiguo {
+    <#
+    .SYNOPSIS
+        De la lista de tablas de dbo, devuelve las copias de respaldo que se pueden borrar.
+    .DESCRIPTION
+        Una tabla se devuelve solo si cumple todo lo siguiente:
+          - su nombre encaja entero (distinguiendo mayusculas) con <Tabla>__rel_<digitos>,
+            <Tabla>__bak_configseed_build<digitos>, <Tabla>__bak_<yyyyMMdd>_<HHmmss> o
+            <Tabla>__bak_<yyyyMMdd>_<HHmmssfff>;
+          - <Tabla> (todo lo anterior al ultimo sufijo) esta en la propia lista;
+          - EdadMinutos es mayor o igual que DiasRetencion * 1440;
+          - no es una copia del run en curso (-BuildId).
+        Funcion pura: no consulta la base de datos. Cada elemento de -Tablas tiene Nombre y
+        EdadMinutos y se devuelve tal cual, en el orden de entrada.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Tablas,
+        [Parameter(Mandatory)][string]$BuildId,
+        [Parameter(Mandatory)][int]$DiasRetencion
+    )
+    $patron = '^(?<base>[A-Za-z0-9_]+)__(?:rel_(?<build>\d+)|bak_configseed_build(?<build>\d+)|bak_\d{8}_\d{6}(?:\d{3})?)$'
+    $nombres = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($t in $Tablas) { [void]$nombres.Add([string]$t.Nombre) }
+    $minimo = [long]$DiasRetencion * 1440
+    $seleccion = foreach ($t in $Tablas) {
+        if ([string]$t.Nombre -cnotmatch $patron) { continue }
+        $base = $Matches['base']
+        $build = $Matches['build']
+        if (-not $nombres.Contains($base)) { continue }
+        if ($build -and $build -eq $BuildId) { continue }
+        if ([long]$t.EdadMinutos -lt $minimo) { continue }
+        $t
+    }
+    return $seleccion
+}
+
+Export-ModuleMember -Function Select-ReleaseRespaldoAntiguo, ConvertTo-ReleaseValorVso,ConvertTo-ReleaseArgumentList, Get-ReleaseContentHash, New-EmbeddingsSql,
     Get-ReleaseBranchEsperada, ConvertTo-EnvironmentAlias, Get-DryRunSwitchName, Invoke-ReleaseSql,
     Invoke-ReleaseSqlTransaccion, New-ReleaseRestoreSql, Invoke-ReleaseAz, ConvertTo-ReleaseAzArgumento, Get-ReleaseAzUltimoExitCode, Get-ReleaseKuduToken,
     Start-ReleaseKuduDespertar

@@ -1,0 +1,62 @@
+﻿<#
+  Tests de Select-ReleaseRespaldoAntiguo (ReleaseCommon.psm1) y de scripts/release/Remove-ReleaseRespaldosAntiguos.ps1.
+
+  Mockean Invoke-ReleaseSql: no tocan ninguna base de datos.
+
+  Ejecutar:
+    pwsh -NoProfile -Command "Import-Module Pester -RequiredVersion 5.9.0; Invoke-Pester -Path ./scripts/release/tests/ReleaseRespaldosAntiguos.Tests.ps1 -Output Detailed"
+#>
+
+BeforeAll {
+    $script:borra = Join-Path $PSScriptRoot '..' 'Remove-ReleaseRespaldosAntiguos.ps1'
+    Import-Module (Join-Path $PSScriptRoot '..' 'ReleaseCommon.psm1') -Force -Global
+
+    function T([string]$Nombre, [int]$EdadMinutos) {
+        [pscustomobject]@{ Nombre = $Nombre; EdadMinutos = $EdadMinutos }
+    }
+}
+
+Describe 'Select-ReleaseRespaldoAntiguo' {
+    It 'selecciona los cuatro patrones con mas de 7 dias' {
+        $r = Select-ReleaseRespaldoAntiguo -BuildId 900 -DiasRetencion 7 -Tablas @(
+            (T 'Tipologias' 500000), (T 'ModeloConfigs' 500000),
+            (T 'Tipologias__rel_80366' 20000),
+            (T 'Tipologias__bak_configseed_build80465' 20000),
+            (T 'ModeloConfigs__bak_20261201_101010' 20000),
+            (T 'ModeloConfigs__bak_20261201_101010123' 20000))
+        @($r).Nombre | Should -Be @('Tipologias__rel_80366', 'Tipologias__bak_configseed_build80465', 'ModeloConfigs__bak_20261201_101010', 'ModeloConfigs__bak_20261201_101010123')
+    }
+    It 'respeta el limite exacto de antiguedad' {
+        # 7 dias = 10080 minutos: 10079 se conserva, 10080 se borra.
+        $r = Select-ReleaseRespaldoAntiguo -BuildId 900 -DiasRetencion 7 -Tablas @((T 'Tipologias' 500000), (T 'Tipologias__rel_1' 10079), (T 'Tipologias__rel_2' 10080))
+        @($r).Nombre | Should -Be @('Tipologias__rel_2')
+    }
+    It 'no selecciona las copias del run en curso aunque sean antiguas' {
+        $r = Select-ReleaseRespaldoAntiguo -BuildId 900 -DiasRetencion 7 -Tablas @((T 'Tipologias' 500000), (T 'Tipologias__rel_900' 20000), (T 'Tipologias__bak_configseed_build900' 20000), (T 'Tipologias__rel_9000' 20000))
+        @($r).Nombre | Should -Be @('Tipologias__rel_9000')
+    }
+    It 'no selecciona si la tabla base no existe' {
+        $r = Select-ReleaseRespaldoAntiguo -BuildId 900 -DiasRetencion 7 -Tablas @((T 'Borrada__rel_5' 20000))
+        @($r).Count | Should -Be 0
+    }
+    It 'no selecciona nombres parecidos' {
+        $r = Select-ReleaseRespaldoAntiguo -BuildId 900 -DiasRetencion 7 -Tablas @(
+            (T 'Tipologias' 500000), (T 'Documentos' 500000),
+            (T 'Tipologias__bak_manual' 20000), (T 'Documentos__rel_abc' 20000), (T 'tipologias__REL_5' 20000),
+            (T 'Tipologias__rel_5_old' 20000), (T 'Tipologias__bak_2026120_101010' 20000), (T 'Tipologias_rel_5' 20000))
+        @($r).Count | Should -Be 0
+    }
+    It 'nunca selecciona una tabla base' {
+        $r = Select-ReleaseRespaldoAntiguo -BuildId 900 -DiasRetencion 7 -Tablas @((T 'Tipologias' 500000), (T 'Documentos' 500000))
+        @($r).Count | Should -Be 0
+    }
+    It 'copia de una copia: solo si lo anterior al ultimo sufijo existe' {
+        $r = Select-ReleaseRespaldoAntiguo -BuildId 900 -DiasRetencion 7 -Tablas @(
+            (T 'Tipologias' 500000), (T 'Tipologias__rel_5' 3000), (T 'Tipologias__rel_5__bak_20261201_101010' 20000),
+            (T 'Huerfana__rel_5__bak_20261201_101010' 20000))
+        @($r).Nombre | Should -Be @('Tipologias__rel_5__bak_20261201_101010')
+    }
+    It 'sin tablas devuelve vacio' {
+        @(Select-ReleaseRespaldoAntiguo -BuildId 900 -DiasRetencion 7 -Tablas @()).Count | Should -Be 0
+    }
+}
