@@ -16,7 +16,12 @@
     Cuentas por entorno (verificadas el 2026-10-07 con az rest):
       dev  srbstgdevdocai  SRBRGDEVDOCSAI  8764f9ff-fe37-4c03-bde9-6294622bef6d
       pre  srbstgpredocai  SRBRGPREDOCSAI  a4f6b357-8f13-4488-9ee8-b9f635426f91
-      pro  srbstgprodocai  SRBRGDOCSAIPROD 647c7246-54bc-4d31-b909-431cacf03272
+      pro  srbstgproapppdocai  SRBRGDOCSAIPROD 647c7246-54bc-4d31-b909-431cacf03272
+
+    En PRO la aplicacion escribe los recortes en srbstgproapppdocai (la cuenta del task hub),
+    no en srbstgprodocai: AzureStorageConnectionString apunta ahi. Hasta AB#101780 este script
+    aplicaba la regla en srbstgprodocai, que no tiene el contenedor documents-clasif; esa regla
+    sigue alli y es inocua (leido el 2026-12-18).
 
 .PARAMETER Environment
     dev, pre o pro.
@@ -40,7 +45,7 @@ $ErrorActionPreference = "Stop"
 $cuentas = @{
     dev = @{ Sub = "8764f9ff-fe37-4c03-bde9-6294622bef6d"; Rg = "SRBRGDEVDOCSAI"; Cuenta = "srbstgdevdocai" }
     pre = @{ Sub = "a4f6b357-8f13-4488-9ee8-b9f635426f91"; Rg = "SRBRGPREDOCSAI"; Cuenta = "srbstgpredocai" }
-    pro = @{ Sub = "647c7246-54bc-4d31-b909-431cacf03272"; Rg = "SRBRGDOCSAIPROD"; Cuenta = "srbstgprodocai" }
+    pro = @{ Sub = "647c7246-54bc-4d31-b909-431cacf03272"; Rg = "SRBRGDOCSAIPROD"; Cuenta = "srbstgproapppdocai" }
 }
 $c = $cuentas[$Environment]
 $nombreRegla = "documents-clasif-${Days}d"
@@ -121,5 +126,5 @@ try {
         Write-Host $cuerpo
     }
 } finally {
-    Remove-Item $ficheroCuerpo -ErrorAction SilentlyContinue
+    Remove-Item $ficheroCuerpo -ErrorAction SilentlyContinue -WhatIf:$false
 }
