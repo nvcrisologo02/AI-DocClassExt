@@ -60,3 +60,86 @@ Describe 'Select-ReleaseRespaldoAntiguo' {
         @(Select-ReleaseRespaldoAntiguo -BuildId 900 -DiasRetencion 7 -Tablas @()).Count | Should -Be 0
     }
 }
+
+Describe 'Remove-ReleaseRespaldosAntiguos' {
+    BeforeAll {
+        function F([string]$Nombre, [int]$EdadMinutos, [int]$Filas) {
+            [pscustomobject]@{ Nombre = $Nombre; FechaCreacion = [datetime]'2026-12-01T10:10:10'; EdadMinutos = $EdadMinutos; Filas = $Filas }
+        }
+        # Listado comun: una tabla base, dos copias antiguas y una reciente.
+        $global:RespListado = @(
+            (F 'Tipologias' 500000 239),
+            (F 'Tipologias__rel_1' 20000 213),
+            (F 'Tipologias__bak_20261201_101010' 20000 239),
+            (F 'Tipologias__rel_2' 3000 239))
+    }
+    BeforeEach {
+        $global:RespOut = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $global:RespJson = Join-Path $global:RespOut 'respaldos-borrados.json'
+    }
+    AfterAll { Remove-Variable -Name RespListado, RespOut, RespJson -Scope Global -ErrorAction SilentlyContinue }
+
+    It 'borra solo las antiguas y escribe el JSON' {
+        Mock Invoke-ReleaseSql { $global:RespListado } -ParameterFilter { $Query -match 'sys\.tables' }
+        Mock Invoke-ReleaseSql { } -ParameterFilter { $Query -match 'DROP TABLE' }
+        & $script:borra -Server s -Database d -BuildId 900 -OutDir $global:RespOut 6>&1 | Out-Null
+        $LASTEXITCODE | Should -Be 0
+        Should -Invoke Invoke-ReleaseSql -Times 2 -Exactly -ParameterFilter { $Query -match 'DROP TABLE' }
+        Should -Invoke Invoke-ReleaseSql -Times 1 -Exactly -ParameterFilter { $Query -eq 'DROP TABLE [dbo].[Tipologias__rel_1]' }
+        Should -Invoke Invoke-ReleaseSql -Times 1 -Exactly -ParameterFilter { $Query -eq 'DROP TABLE [dbo].[Tipologias__bak_20261201_101010]' }
+        Should -Invoke Invoke-ReleaseSql -Times 0 -ParameterFilter { $Query -match 'DROP TABLE' -and $Query -match 'Tipologias__rel_2|\[Tipologias\]' }
+        $j = @(Get-Content -LiteralPath $global:RespJson -Raw | ConvertFrom-Json)
+        $j.Count | Should -Be 2
+        $j.tabla | Should -Be @('Tipologias__rel_1', 'Tipologias__bak_20261201_101010')
+        $j.resultado | Should -Be @('borrada', 'borrada')
+        $j.filas | Should -Be @(213, 239)
+        (Get-Content -LiteralPath $global:RespJson -Raw) | Should -Match '"fechaCreacion":\s*"2026-12-01T10:10:10"'
+    }
+    It '-Simular no borra' {
+        Mock Invoke-ReleaseSql { $global:RespListado } -ParameterFilter { $Query -match 'sys\.tables' }
+        Mock Invoke-ReleaseSql { } -ParameterFilter { $Query -match 'DROP TABLE' }
+        & $script:borra -Server s -Database d -BuildId 900 -OutDir $global:RespOut -Simular 6>&1 | Out-Null
+        $LASTEXITCODE | Should -Be 0
+        Should -Invoke Invoke-ReleaseSql -Times 0 -ParameterFilter { $Query -match 'DROP TABLE' }
+        $j = @(Get-Content -LiteralPath $global:RespJson -Raw | ConvertFrom-Json)
+        $j.resultado | Should -Be @('simulada', 'simulada')
+    }
+    It 'sin candidatas escribe lista vacia' {
+        Mock Invoke-ReleaseSql { , @($global:RespListado[0]) } -ParameterFilter { $Query -match 'sys\.tables' }
+        Mock Invoke-ReleaseSql { } -ParameterFilter { $Query -match 'DROP TABLE' }
+        & $script:borra -Server s -Database d -BuildId 900 -OutDir $global:RespOut 6>&1 | Out-Null
+        $LASTEXITCODE | Should -Be 0
+        Should -Invoke Invoke-ReleaseSql -Times 0 -ParameterFilter { $Query -match 'DROP TABLE' }
+        ((Get-Content -LiteralPath $global:RespJson -Raw) -replace '\s', '') | Should -Be '[]'
+    }
+    It 'un DROP que falla no detiene los demas' {
+        Mock Invoke-ReleaseSql { $global:RespListado } -ParameterFilter { $Query -match 'sys\.tables' }
+        Mock Invoke-ReleaseSql { } -ParameterFilter { $Query -match 'DROP TABLE' }
+        Mock Invoke-ReleaseSql { throw 'tabla referenciada por una vista' } -ParameterFilter { $Query -eq 'DROP TABLE [dbo].[Tipologias__rel_1]' }
+        & $script:borra -Server s -Database d -BuildId 900 -OutDir $global:RespOut 6>&1 | Out-Null
+        $LASTEXITCODE | Should -Be 2
+        Should -Invoke Invoke-ReleaseSql -Times 1 -Exactly -ParameterFilter { $Query -eq 'DROP TABLE [dbo].[Tipologias__bak_20261201_101010]' }
+        $j = @(Get-Content -LiteralPath $global:RespJson -Raw | ConvertFrom-Json)
+        $j.resultado | Should -Be @('error', 'borrada')
+        $j[0].error | Should -Match 'referenciada'
+    }
+    It 'si falla el listado no borra nada' {
+        Mock Invoke-ReleaseSql { throw 'sin acceso' } -ParameterFilter { $Query -match 'sys\.tables' }
+        Mock Invoke-ReleaseSql { } -ParameterFilter { $Query -match 'DROP TABLE' }
+        & $script:borra -Server s -Database d -BuildId 900 -OutDir $global:RespOut 6>&1 | Out-Null
+        $LASTEXITCODE | Should -Be 2
+        Should -Invoke Invoke-ReleaseSql -Times 0 -ParameterFilter { $Query -match 'DROP TABLE' }
+    }
+    It 'rechaza DiasRetencion menor que 1' {
+        Mock Invoke-ReleaseSql { }
+        & $script:borra -Server s -Database d -BuildId 900 -OutDir $global:RespOut -DiasRetencion 0 6>&1 | Out-Null
+        $LASTEXITCODE | Should -Be 2
+        Should -Invoke Invoke-ReleaseSql -Times 0
+    }
+    It 'rechaza un BuildId no numerico' {
+        Mock Invoke-ReleaseSql { }
+        & $script:borra -Server s -Database d -BuildId '7;DROP' -OutDir $global:RespOut 6>&1 | Out-Null
+        $LASTEXITCODE | Should -Be 2
+        Should -Invoke Invoke-ReleaseSql -Times 0
+    }
+}
