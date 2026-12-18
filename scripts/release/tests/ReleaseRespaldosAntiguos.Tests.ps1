@@ -85,8 +85,8 @@ Describe 'Remove-ReleaseRespaldosAntiguos' {
         & $script:borra -Server s -Database d -BuildId 900 -OutDir $global:RespOut 6>&1 | Out-Null
         $LASTEXITCODE | Should -Be 0
         Should -Invoke Invoke-ReleaseSql -Times 2 -Exactly -ParameterFilter { $Query -match 'DROP TABLE' }
-        Should -Invoke Invoke-ReleaseSql -Times 1 -Exactly -ParameterFilter { $Query -eq 'DROP TABLE [dbo].[Tipologias__rel_1]' }
-        Should -Invoke Invoke-ReleaseSql -Times 1 -Exactly -ParameterFilter { $Query -eq 'DROP TABLE [dbo].[Tipologias__bak_20261201_101010]' }
+        Should -Invoke Invoke-ReleaseSql -Times 1 -Exactly -ParameterFilter { $Query -eq 'SET LOCK_TIMEOUT 30000; DROP TABLE [dbo].[Tipologias__rel_1]' }
+        Should -Invoke Invoke-ReleaseSql -Times 1 -Exactly -ParameterFilter { $Query -eq 'SET LOCK_TIMEOUT 30000; DROP TABLE [dbo].[Tipologias__bak_20261201_101010]' }
         Should -Invoke Invoke-ReleaseSql -Times 0 -ParameterFilter { $Query -match 'DROP TABLE' -and $Query -match 'Tipologias__rel_2|\[Tipologias\]' }
         $j = @(Get-Content -LiteralPath $global:RespJson -Raw | ConvertFrom-Json)
         $j.Count | Should -Be 2
@@ -115,10 +115,10 @@ Describe 'Remove-ReleaseRespaldosAntiguos' {
     It 'un DROP que falla no detiene los demas' {
         Mock Invoke-ReleaseSql { $global:RespListado } -ParameterFilter { $Query -match 'sys\.tables' }
         Mock Invoke-ReleaseSql { } -ParameterFilter { $Query -match 'DROP TABLE' }
-        Mock Invoke-ReleaseSql { throw 'tabla referenciada por una vista' } -ParameterFilter { $Query -eq 'DROP TABLE [dbo].[Tipologias__rel_1]' }
+        Mock Invoke-ReleaseSql { throw 'tabla referenciada por una vista' } -ParameterFilter { $Query -eq 'SET LOCK_TIMEOUT 30000; DROP TABLE [dbo].[Tipologias__rel_1]' }
         & $script:borra -Server s -Database d -BuildId 900 -OutDir $global:RespOut 6>&1 | Out-Null
         $LASTEXITCODE | Should -Be 2
-        Should -Invoke Invoke-ReleaseSql -Times 1 -Exactly -ParameterFilter { $Query -eq 'DROP TABLE [dbo].[Tipologias__bak_20261201_101010]' }
+        Should -Invoke Invoke-ReleaseSql -Times 1 -Exactly -ParameterFilter { $Query -eq 'SET LOCK_TIMEOUT 30000; DROP TABLE [dbo].[Tipologias__bak_20261201_101010]' }
         $j = @(Get-Content -LiteralPath $global:RespJson -Raw | ConvertFrom-Json)
         $j.resultado | Should -Be @('error', 'borrada')
         $j[0].error | Should -Match 'referenciada'

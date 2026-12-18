@@ -9,7 +9,7 @@
     existente, con mas de -DiasRetencion dias (sys.tables.create_date) y que no son del run en curso
     (-BuildId). La antiguedad se calcula en el servidor SQL, no en el agente.
 
-    Si un borrado falla se anota y se sigue con los demas. Escribe respaldos-borrados.json en -OutDir
+    Si un borrado falla (o la tabla esta bloqueada mas de 30 s) se anota y se sigue con los demas. Escribe respaldos-borrados.json en -OutDir
     (tabla, fechaCreacion, filas, resultado y error), tambien cuando no hay nada que borrar.
     Codigo 0 si todo va bien o no hay nada que borrar; 2 si falla una validacion, el listado o
     algun borrado.
@@ -103,7 +103,9 @@ foreach ($c in $candidatas) {
     }
     else {
         try {
-            $null = Invoke-ReleaseSql -Server $Server -Database $Database -Query "DROP TABLE [dbo].[$($c.Nombre)]"
+            # LOCK_TIMEOUT: si otra sesion tiene bloqueada la tabla, el borrado falla a los 30 s en vez de
+            # esperar hasta el CommandTimeout (600 s) y agotar el tiempo del job.
+            $null = Invoke-ReleaseSql -Server $Server -Database $Database -Query "SET LOCK_TIMEOUT 30000; DROP TABLE [dbo].[$($c.Nombre)]"
         }
         catch {
             $estado = 'error'

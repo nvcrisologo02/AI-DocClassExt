@@ -482,7 +482,7 @@ function Select-ReleaseRespaldoAntiguo {
     return $seleccion
 }
 
-Export-ModuleMember -Function Select-ReleaseRespaldoAntiguo, ConvertTo-ReleaseValorVso,ConvertTo-ReleaseArgumentList, Get-ReleaseContentHash, New-EmbeddingsSql,
+Export-ModuleMember -Function Select-ReleaseRespaldoAntiguo, ConvertTo-ReleaseValorVso, ConvertTo-ReleaseArgumentList, Get-ReleaseContentHash, New-EmbeddingsSql,
     Get-ReleaseBranchEsperada, ConvertTo-EnvironmentAlias, Get-DryRunSwitchName, Invoke-ReleaseSql,
     Invoke-ReleaseSqlTransaccion, New-ReleaseRestoreSql, Invoke-ReleaseAz, ConvertTo-ReleaseAzArgumento, Get-ReleaseAzUltimoExitCode, Get-ReleaseKuduToken,
     Start-ReleaseKuduDespertar

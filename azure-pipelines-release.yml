@@ -1099,10 +1099,13 @@ stages:
           Write-Host "Cierre de la version $(releaseTag) registrado."
     # Respaldos de BD de releases anteriores (<Tabla>__rel_<n>, __bak_configseed_build<n> y __bak_<fecha>)
     # con mas de 7 dias. Nunca los del run en curso. continueOnError: un fallo aqui no deja la release
-    # en rojo. respaldos-borrados.json va a evidencias-Fin, que el resumen recoge como las demas.
+    # en rojo; timeoutInMinutes propio para que tampoco agote el tiempo del job. respaldos-borrados.json
+    # va a evidencias-Fin y entra en el artefacto release-<env>-<build>; resumen.md no lo menciona: un
+    # fallo del borrado se ve en el run (aviso) y en ese JSON.
     - task: AzureCLI@2
       displayName: Remove-ReleaseRespaldosAntiguos.ps1
       continueOnError: true
+      timeoutInMinutes: 5
       inputs:
         azureSubscription: '$(AZURE_SERVICE_CONNECTION)'
         scriptType: 'pscore'
