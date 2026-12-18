@@ -95,7 +95,7 @@ Regla: un job se queda en `docia-mdp-private` solo si hace SQL, Key Vault (plano
 | `Altas` | `ReinicioJob` | alojado | HTTP al host de la app |
 | `Verificacion` | `VerifJob` | privado | SQL (export de la config) |
 | `Verificacion` | `SmokeJob` | alojado | HTTP y API de Azure DevOps |
-| `Fin` | `FinJob` | privado | SQL (registro de cierre) |
+| `Fin` | `FinJob` | privado | SQL (registro de cierre y borrado de respaldos antiguos) |
 | `VueltaAtras` | `Restaurar` | privado | SQL (restauración de la BD) |
 | `VueltaAtras` | `RevertirFunctions`, `RevertirAdmin`, `RevertirAssetResolver` | alojado | Kudu |
 | `VueltaAtras` | `Cierre` | privado | SQL (`Set-ReleaseRevertida`) |
@@ -118,7 +118,7 @@ Regla: un job se queda en `docia-mdp-private` solo si hace SQL, Key Vault (plano
 | `Configuracion` | Pasos del manifiesto, secretos heredados de Key Vault y ciclo de vida del storage (cada uno con `-WhatIf` antes del real), reinicio con health en un job aparte (`ReinicioJob`, agente alojado). |
 | `Altas` | Solo pre y prod: `config-seed` y `config-apply` con `applyMissingConfig`; reinicio con health en `ReinicioJob` (agente alojado). |
 | `Verificacion` | Export `<versión>-<env>` (solo `.hashes.json` a evidencias), diff frente al origen (no en dev), smoke E2E con la clave maestra de la Function App (la ingesta está deshabilitada durante la release y cualquier otra clave da 404) y publicación en el Test Plan 100069 (el smoke va en `SmokeJob`, agente alojado, tras `VerifJob`). |
-| `Fin` | Solo con todo en verde: ingesta activa, cierre en `ReleaseAplicada`, `resumen.md` y artefacto `release-<env>-<build>`. |
+| `Fin` | Solo con todo en verde: ingesta activa, cierre en `ReleaseAplicada`, borrado de los respaldos de BD de más de 7 días (`respaldos-borrados.json`; si falla, el run queda con avisos), `resumen.md` y artefacto `release-<env>-<build>`. |
 | `VueltaAtras` | Solo si `Foto` pasó y falla una stage de `Migraciones` a `Verificacion`: restaura la BD y los settings, redespliega el código de la foto desde `evidencias-FotoCodigo`, un job por app y solo si su job de `Codigo` no fue `Skipped` (`RevertirFunctions`, `RevertirAdmin` y `RevertirAssetResolver`, agente alojado), marca el registro como `Revertido`, rehabilita la ingesta (`Cierre`, que marca `Revertido` solo si la restauración de las tablas de BD terminó bien: salida `bdRestaurada` del paso `Restore-ReleaseFotoBd.ps1`, porque la spec liga `Revertido` a las tablas; si falla un redespliegue del código el registro queda `Revertido` igualmente y lo dice el resumen), reinicia (`ReinicioVuelta`, agente alojado), publica el resumen en rojo y deja el run en rojo (`ResumenVuelta`, agente alojado). `resumen.md` lleva la línea `Vuelta atras: completa` o `INCOMPLETA (<jobs y resultado>)` y el resultado real de la reposición de settings y de cada redespliegue (los jobs de reversión corren aunque `Restaurar` falle). |
 
 `simularFalloEn` coloca `simular-fallo.yml` como primer paso de `Migraciones`, `IA`, `Codigo`, `Configuracion`, `Altas` y `Verificacion`.
@@ -140,6 +140,7 @@ Regla: un job se queda en `docia-mdp-private` solo si hace SQL, Key Vault (plano
 | `Set-ReleaseIngesta.ps1` | Pausa o reactiva la ingesta (`AzureWebJobs.IngestDocument.Disabled`). |
 | `Wait-ReleaseTaskHubDrenado.ps1` | Espera a que el task hub no tenga instancias en curso (exit 3 al agotar el tiempo). |
 | `New-ReleaseFotoBd.ps1` / `Restore-ReleaseFotoBd.ps1` | Copia `<Tabla>__rel_<BuildId>` de las tablas de configuración y restauración sin `MERGE`: en una sola transacción, `UPDATE` e `INSERT` de cada tabla de padre a hija y después `DELETE` de hija a padre; solo se restauran las columnas presentes en la tabla y en su copia. |
+| `Remove-ReleaseRespaldosAntiguos.ps1` | Borra las tablas de respaldo de releases anteriores (`<Tabla>__rel_<n>`, `<Tabla>__bak_configseed_build<n>` y `<Tabla>__bak_<fecha>`) con más de 7 días, con la tabla base existente y que no sean del run en curso; `-Simular` solo lista (AB#101781). |
 | `Save-ReleaseFotoCodigo.ps1` | Descarga por Kudu, con token de Entra (sin autenticación básica), el código desplegado de las tres apps. |
 | `Invoke-ReleasePasos.ps1` | Aplica los pasos del manifiesto (con ensayo previo) y los registra por hash. |
 | `Restart-ReleaseFunctionApp.ps1` | Reinicia la Function App y espera al health. |
@@ -149,7 +150,7 @@ Regla: un job se queda en `docia-mdp-private` solo si hace SQL, Key Vault (plano
 
 ### Qué no se deshace
 
-La vuelta atrás no revierte: las migraciones EF, los analyzers de CU copiados por el 832 (sobrescriben los del destino), los secretos heredados de Key Vault borrados (AB#101450), los deployments de IA (aditivos) ni el artefacto de embeddings copiado. Las copias `<Tabla>__rel_<BuildId>` se conservan. Si falla `Foto` no se ha tocado nada más. `RevertirAdmin` compone el template `deploy-admin.yml` entero, así que, además del zip de la foto, reaplica la identidad y los settings del Admin del commit nuevo (hoy estables: `BaseUrl` y referencia a Key Vault).
+La vuelta atrás no revierte: las migraciones EF, los analyzers de CU copiados por el 832 (sobrescriben los del destino), los secretos heredados de Key Vault borrados (AB#101450), los deployments de IA (aditivos) ni el artefacto de embeddings copiado. Las copias `<Tabla>__rel_<BuildId>` se conservan (las borra la stage `Fin` de una release posterior en verde, pasados 7 días). Si falla `Foto` no se ha tocado nada más. `RevertirAdmin` compone el template `deploy-admin.yml` entero, así que, además del zip de la foto, reaplica la identidad y los settings del Admin del commit nuevo (hoy estables: `BaseUrl` y referencia a Key Vault).
 
 ### Cancelar o reintentar
 

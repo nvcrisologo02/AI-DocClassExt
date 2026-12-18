@@ -16,6 +16,5 @@ cd "$(dirname "$0")/../.." || exit 1
     | sed -E 's/^(- \[ \] \*\*[0-9.]+\*\*)(.*)$/\1\2 — <fecha> · <resultado>/'
   echo
   echo "## Limpiezas diferidas"
-  echo "- [ ] Copia DocumentIA-prerel-<fecha> borrada el <fecha prevista>"
-  echo "- [ ] Tablas ModeloConfigs__bak_* borradas el <fecha prevista>"
+  echo "- [ ] Copia DocumentIA-prerel-<fecha> borrada el <fecha prevista> (solo si se hizo, paso 4.1)"
 } > docs/releases/_plantilla/runbook.md
